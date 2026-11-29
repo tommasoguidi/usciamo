@@ -2,20 +2,37 @@
 
 {% block header %}
 {% import "_ui.html" as ui %}
-{{ ui.back_header("Invito per " ~ invite.recipient_name, "/") }}
+{{ ui.back_header("Invito per " ~ invite.recipient_name, "/?f=archived" if invite.is_archived else "/") }}
 {% endblock %}
 
 {% block content %}
 {% import "_ui.html" as ui %}
+{% import "_invite.html" as inv %}
+{% set answers = {"yes": "Ha detto sì", "no": "Ha detto no", "maybe": "Ha detto forse"} %}
 <div class="max-w-xl mx-auto px-5 pt-5 space-y-5">
     <div class="flex items-center justify-between gap-3">
-        <p class="text-sm text-muted">Pubblicato {{ invite.published_at | local_day }}.</p>
+        <p class="text-sm text-muted">Pubblicato {{ invite.published_at | local_day }}{% if invite.is_archived %}, archiviato{% endif %}.</p>
         {{ ui.status_chip(invite.status) }}
     </div>
 
+    {# How it is going: the answer, or the wait. #}
+    <section class="{{ ui.card }} p-4 space-y-2.5">
+        {% if invite.response %}
+        <div>
+            <h2 class="text-base font-extrabold">{{ answers[invite.response.answer] }}</h2>
+            <p class="text-sm text-muted">Risposta di {{ invite.response.updated_at | moment_text }}.</p>
+        </div>
+        {{ inv.answer_box(invite) }}
+        {% else %}
+        <h2 class="text-base font-extrabold">In attesa</h2>
+        {{ inv.waiting(invite) }}
+        {% endif %}
+        {{ inv.dodges(invite) }}
+    </section>
+
     <section class="{{ ui.card }} p-4 space-y-3">
         <div>
-            <h2 class="text-base font-extrabold">Il link è pronto</h2>
+            <h2 class="text-base font-extrabold">{{ "Il link" if invite.response else "Il link è pronto" }}</h2>
             <p class="text-sm text-muted">Mandalo tu, dove preferisci: noi non inviamo nulla.</p>
         </div>
         <p class="px-3 py-2.5 rounded-xl bg-bg border border-line text-sm break-all select-all">{{ link }}</p>
@@ -27,13 +44,33 @@
 
     {% set editable = false %}
     {% include "_invite_summary.html" %}
-    <p class="text-sm text-muted px-1">Un invito pubblicato non si modifica più.</p>
 
-    <form method="post" action="/invites/{{ invite.id }}/delete">
-        <button type="submit" class="w-full py-2 text-sm font-semibold text-red-700 hover:underline underline-offset-4"
-                data-confirm="Eliminare questo invito? Il link smette di funzionare e la risposta ricevuta viene cancellata. Non si può annullare."
-                data-confirm-label="Elimina" data-confirm-danger>Elimina l'invito</button>
-    </form>
+    <section class="space-y-3">
+        <p class="text-sm text-muted px-1">
+            Un invito pubblicato non si modifica più. Per cambiarlo duplicalo: nasce una bozza
+            uguale, con un link nuovo.
+        </p>
+        <div class="grid grid-cols-2 gap-3">
+            <form method="post" action="/invites/{{ invite.id }}/duplicate">
+                <button type="submit" class="{{ ui.btn_secondary }}">Duplica</button>
+            </form>
+            {% if invite.is_archived %}
+            <form method="post" action="/invites/{{ invite.id }}/unarchive">
+                <button type="submit" class="{{ ui.btn_secondary }}">Ripristina</button>
+            </form>
+            {% else %}
+            <form method="post" action="/invites/{{ invite.id }}/archive">
+                <button type="submit" class="{{ ui.btn_secondary }}"
+                        data-confirm="Archiviare questo invito? Sparisce dalla lista ma il link continua a funzionare." data-confirm-label="Archivia">Archivia</button>
+            </form>
+            {% endif %}
+        </div>
+        <form method="post" action="/invites/{{ invite.id }}/delete">
+            <button type="submit" class="w-full py-2 text-sm font-semibold text-red-700 hover:underline underline-offset-4"
+                    data-confirm="Eliminare questo invito? Il link smette di funzionare e la risposta ricevuta viene cancellata. Non si può annullare."
+                    data-confirm-label="Elimina" data-confirm-danger>Elimina l'invito</button>
+        </form>
+    </section>
 </div>
 {% include "_share.html" %}
 {% include "_confirm.html" %}

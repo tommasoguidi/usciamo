@@ -11,9 +11,10 @@ page.
 > 📸 Screenshots and a short GIF will land here together with the first three
 > templates.
 
-**Status: early, work in progress.** Accounts, admin tools, backups and the
-template toolchain work today; the invite wizard and the recipient's page are
-being built. [Features](#features) lists what is there and what is coming.
+**Status: early, work in progress.** The creator's side works today: accounts,
+the wizard that builds an invite, the list that follows each one. The page the
+recipient opens is being built, so an invite's link does not lead anywhere yet.
+[Features](#features) lists what is there and what is coming.
 
 ## How it works
 
@@ -51,18 +52,22 @@ Working today:
 - [x] Template toolchain: registry, validator, a starter to copy and the
       `usciamo-admin templates` CLI.
 - [x] A privacy page in plain language.
+- [x] Invite wizard, saved step by step as a draft: who, when (a calendar to
+      tap, with a time or a named moment such as "aperitivo"), where or what,
+      style. Publishing gives the link, with copy and share.
+- [x] Invite list with its statuses (draft, sent, seen, answered) and views,
+      the invite's page with the answer, duplicate, archive and delete.
 
 On the way, roughly in this order:
 
-- [ ] Invite wizard: who, when (calendar with times or named slots such as
-      "aperitivo"), where or what, style, share.
-- [ ] Invite list with its statuses: draft, sent, seen, answered.
-- [ ] Landing engine: sandboxed templates, the JavaScript SDK they talk
-      through, link previews.
+- [ ] Landing engine: the page behind the link, sandboxed templates, the
+      JavaScript SDK they talk through, link previews.
 - [ ] The first three templates: Bigliettino (the note passed in class),
       Pookie (meme-sweet, with a growing Yes) and Elegante (a formal RSVP, no
       gag).
 - [ ] Place search on OpenStreetMap data, with "open in Maps" links.
+- [ ] A song for the invite: a 30-second preview found by search, played on
+      the recipient's page.
 - [ ] Web Push notifications ("opened", "answered") and an installable panel.
 - [ ] CI validation of template pull requests, and a local MCP server for
       writing templates with an AI assistant.

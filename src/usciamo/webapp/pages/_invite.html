@@ -1,0 +1,53 @@
+{# How an invite is going, for the list and for its own page. Import inside
+   the block that uses them: {% import "_invite.html" as inv %}. #}
+{% import "_ui.html" as ui %}
+
+{% macro icon(paths) %}
+<svg class="w-[18px] h-[18px] shrink-0 mt-px text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ paths | safe }}</svg>
+{% endmacro %}
+
+{# What the recipient picked or proposed, and the lines they wrote. Nothing is
+   drawn for an answer that carries none of them (a plain no). #}
+{% macro answer_box(invite) %}
+{% set r = invite.response %}
+{% if r and (r.slot or r.custom_slot or r.option or r.custom_option or r.note) %}
+<div class="bg-bg rounded-xl px-3 py-2.5 space-y-1.5 text-sm">
+    {% if r.slot or r.custom_slot %}
+    <p class="flex items-start gap-2">
+        {{ icon('<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/>') }}
+        <span class="font-bold">
+            {%- if r.slot %}<span class="inline-block first-letter:uppercase">{{ r.slot | slot_text }}</span>
+            {%- else %}Propone: {{ r.custom_slot }}{% endif -%}
+        </span>
+    </p>
+    {% endif %}
+    {% if r.option or r.custom_option %}
+    <p class="flex items-start gap-2">
+        {{ icon('<path d="M12 21s-6-5.2-6-10a6 6 0 1112 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>') }}
+        <span>{% if r.option %}{{ r.option.title }}{% else %}Propone: {{ r.custom_option }}{% endif %}</span>
+    </p>
+    {% endif %}
+    {% if r.note %}<p class="italic text-[#5b3a4c]">“{{ r.note }}”</p>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{# The wait, in a sentence, for an invite with no answer yet. #}
+{% macro waiting(invite) %}
+{% if invite.status == "sent" %}
+<p class="text-sm">Non ancora aperto.</p>
+{% elif invite.status == "seen" %}
+<p class="text-sm">Aperto {{ invite.first_opened_at | moment_text }}, nessuna risposta per ora.</p>
+{% endif %}
+{% endmacro %}
+
+{# How many times the No ran away, told according to how it ended. #}
+{% macro dodges(invite) %}
+{% if invite.no_attempts %}
+<p class="text-[13px] text-muted">
+    {%- if invite.status == "yes" %}Il no è scappato {{ invite.no_attempts | times }} prima del sì.
+    {%- elif invite.status == "no" %}Il no è scappato {{ invite.no_attempts | times }}, poi si è fatto prendere.
+    {%- else %}Il no è scappato {{ invite.no_attempts | times }}.{% endif -%}
+</p>
+{% endif %}
+{% endmacro %}

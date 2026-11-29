@@ -15,9 +15,9 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from usciamo.database.models import Invite, InviteOption, InviteSlot, User
+from usciamo.database.models import Invite, InviteOption, InviteResponse, InviteSlot, User
 from usciamo.landing.registry import TemplateInfo
 from usciamo.services.clock import now_utc_naive, today_local
 
@@ -32,6 +32,16 @@ OPTION_ADDRESS_MAX = 120
 
 GENDERS = ("f", "m")
 OPTION_KINDS = ("place", "activity")
+
+# The ways a creator can look at their invites. Each maps to the statuses it
+# shows; archived invites appear in their own view only.
+VIEWS = {
+    "all": ("draft", "sent", "seen", "yes", "no", "maybe"),
+    "waiting": ("sent", "seen"),
+    "answered": ("yes", "no", "maybe"),
+    "drafts": ("draft",),
+}
+ARCHIVED_VIEW = "archived"
 
 
 class InviteError(ValueError):
@@ -104,13 +114,28 @@ def get_owned(db: Session, owner: User, invite_id: int) -> Invite | None:
 
 
 def list_owned(db: Session, owner: User) -> list[Invite]:
-    """A creator's invites, newest first."""
+    """A creator's invites, newest first, with what a list shows of each
+    already loaded (the status needs the answer, the cards its date and place)."""
     return (
         db.query(Invite)
         .filter(Invite.owner_id == owner.id)
+        .options(
+            selectinload(Invite.slots),
+            selectinload(Invite.options),
+            selectinload(Invite.response).selectinload(InviteResponse.slot),
+            selectinload(Invite.response).selectinload(InviteResponse.option),
+        )
         .order_by(Invite.created_at.desc(), Invite.id.desc())
         .all()
     )
+
+
+def in_view(invite: Invite, view: str) -> bool:
+    """Whether an invite belongs to a view of the list. The status is derived,
+    so views are picked here and not in SQL: a creator has a handful of invites."""
+    if view == ARCHIVED_VIEW:
+        return invite.is_archived
+    return not invite.is_archived and invite.status in VIEWS.get(view, VIEWS["all"])
 
 
 def last_sender_name(db: Session, owner: User) -> str | None:

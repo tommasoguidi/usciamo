@@ -1,5 +1,6 @@
 """The creator's invites: the wizard that builds a draft one saved step at a
-time, the review that publishes it, and the page of a published invite.
+time, the review that publishes it, and the page of a published invite with
+its answer and what can still be done to it (duplicate, archive, delete).
 
 Every route loads the invite through `owned_invite`, so someone else's invite
 is a 404. A published invite is frozen: its wizard pages lead to its own page.
@@ -397,6 +398,40 @@ def invite_page(
         request, "invite_detail.html", user, invite=invite, link=invite_link(invite),
         template=catalog.get(invite.template_slug),
     )
+
+
+@router.post("/invites/{invite_id}/duplicate")
+def duplicate_invite(
+    db: Session = Depends(get_db),
+    invite: Invite = Depends(owned_invite),
+    user: User = Depends(require_user),
+):
+    """The way to change a published invite: a new draft, with a link of its own."""
+    copy = invites.duplicate(db, invite)
+    db.commit()
+    return _to(copy, "review")
+
+
+@router.post("/invites/{invite_id}/archive")
+def archive_invite(
+    db: Session = Depends(get_db),
+    invite: Invite = Depends(owned_invite),
+    user: User = Depends(require_user),
+):
+    invites.set_archived(invite, True)
+    db.commit()
+    return RedirectResponse("/", status_code=303)
+
+
+@router.post("/invites/{invite_id}/unarchive")
+def unarchive_invite(
+    db: Session = Depends(get_db),
+    invite: Invite = Depends(owned_invite),
+    user: User = Depends(require_user),
+):
+    invites.set_archived(invite, False)
+    db.commit()
+    return _to(invite)
 
 
 @router.post("/invites/{invite_id}/delete")

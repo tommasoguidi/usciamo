@@ -288,13 +288,25 @@ def reset_password(
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+def home(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+    f: str = "all",
+):
+    """The creator's invites, all of them or one view (?f=waiting, answered,
+    drafts, archived)."""
+    owned = invites.list_owned(db, user)
+    view = f if f in invites.VIEWS or f == invites.ARCHIVED_VIEW else "all"
     return pages.TemplateResponse(
         request=request,
         name="home.html",
         context={
             "user": user,
-            "invites": invites.list_owned(db, user),
+            "view": view,
+            "total": len(owned),
+            "archived_count": sum(invite.is_archived for invite in owned),
+            "invites": [invite for invite in owned if invites.in_view(invite, view)],
             "template_names": {slug: info.name for slug, info in catalog.offered().items()},
         },
     )
