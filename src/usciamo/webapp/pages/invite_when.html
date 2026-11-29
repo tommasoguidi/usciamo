@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block header %}
+{% import "_ui.html" as ui %}
+{{ ui.back_header("Quando", "/invites/%d/who" % invite.id) }}
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+{% import "_wizard.html" as wizard %}
+<div class="max-w-xl mx-auto px-5 pt-5 space-y-5">
+    {{ wizard.steps("when", invite) }}
+    {% if error %}{{ ui.alert(error) }}{% endif %}
+
+    <form method="post" action="/invites/{{ invite.id }}/when" class="space-y-5">
+        <input type="hidden" name="then" value="{{ then }}">
+
+        {# The month grid is drawn by the script below; the rows under it are the
+           form. Tapping a day adds or removes its rows. #}
+        <section class="{{ ui.card }} p-4" aria-label="Calendario">
+            <div class="flex items-center justify-between mb-3">
+                <button type="button" id="cal-prev" class="{{ ui.icon_btn }} disabled:opacity-30" aria-label="Mese precedente">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <h2 id="cal-title" class="inline-block text-base font-extrabold first-letter:uppercase" aria-live="polite"></h2>
+                <button type="button" id="cal-next" class="{{ ui.icon_btn }} disabled:opacity-30" aria-label="Mese successivo">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                </button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 mb-1 text-center text-[11px] font-bold text-muted" aria-hidden="true">
+                <span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span>
+            </div>
+            <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+            <p id="cal-hint" class="mt-3 text-xs text-muted" aria-live="polite"></p>
+            <noscript><p class="mt-3 text-sm text-red-800">Per scegliere le date serve JavaScript.</p></noscript>
+        </section>
+
+        <ul id="slot-rows" class="space-y-3">
+            {% for row in rows %}{{ wizard.slot_row(row, labels) }}{% endfor %}
+        </ul>
+        <p id="slot-empty" class="text-sm text-muted px-1"{% if rows %} hidden{% endif %}>
+            Nessuna data per ora. Puoi anche non proporne: l'invito sarà solo la domanda.
+        </p>
+        <template id="slot-row-template">{{ wizard.slot_row({"date": "", "day": "", "time": "", "label": ""}, labels) }}</template>
+
+        <div class="{{ ui.card }}">
+            <label class="{{ ui.check_row }}">
+                <input type="checkbox" name="allow_custom" value="on" class="{{ ui.check_box }}"{% if allow_custom %} checked{% endif %}>
+                <span>
+                    <span class="block text-[15px] font-semibold">Può proporre un altro giorno</span>
+                    <span class="block text-sm text-muted">Chi riceve l'invito può scrivere una data sua.</span>
+                </span>
+            </label>
+        </div>
+
+        <button type="submit" class="{{ ui.btn_primary }}">Avanti</button>
+    </form>
+</div>
+
+<script>
+(function () {
+    var MAX = {{ max_slots }};
+    // The server's today: the same day the rules will check against.
+    var TODAY = "{{ today }}";
+    var grid = document.getElementById("cal-grid");
+    var title = document.getElementById("cal-title");
+    var prev = document.getElementById("cal-prev");
+    var next = document.getElementById("cal-next");
+    var hint = document.getElementById("cal-hint");
+    var list = document.getElementById("slot-rows");
+    var empty = document.getElementById("slot-empty");
+    var template = document.getElementById("slot-row-template");
+
+    var monthFmt = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric" });
+    var dayFmt = new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short" });
+    var longFmt = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
+
+    var DAY = "aspect-square rounded-xl text-sm font-bold transition-colors ";
+    var DAY_IDLE = "bg-bg text-ink hover:bg-line";
+    var DAY_ON = "bg-blush text-ink shadow-[0_2px_0_#e9a6bd]";
+    var DAY_PAST = "text-muted/40 cursor-not-allowed";
+    var DAY_TODAY = " ring-2 ring-primary/40";
+
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    function iso(y, m, d) { return y + "-" + pad(m + 1) + "-" + pad(d); }
+    // Noon, so that no timezone or daylight saving shift can change the day.
+    function at(date) { return new Date(date + "T12:00:00"); }
+    function rowsOf(date) { return list.querySelectorAll('.slot-row[data-date="' + date + '"]'); }
+    function count() { return list.querySelectorAll(".slot-row").length; }
+
+    // Months are counted from year 0, to step and compare them as numbers.
+    var todayMonth = at(TODAY).getFullYear() * 12 + at(TODAY).getMonth();
+    var firstRow = list.querySelector(".slot-row");
+    var shown = firstRow ? at(firstRow.dataset.date) : at(TODAY);
+    var view = Math.max(todayMonth, shown.getFullYear() * 12 + shown.getMonth());
+
+    function render() {
+        var y = Math.floor(view / 12), m = view % 12;
+        title.textContent = monthFmt.format(new Date(y, m, 1, 12));
+        prev.disabled = view <= todayMonth;
+        next.disabled = view >= todayMonth + 12;
+        grid.textContent = "";
+        // The grid starts on Monday.
+        var offset = (new Date(y, m, 1).getDay() + 6) % 7;
+        for (var i = 0; i < offset; i++) grid.appendChild(document.createElement("span"));
+        var days = new Date(y, m + 1, 0).getDate();
+        for (var d = 1; d <= days; d++) {
+            var date = iso(y, m, d);
+            var on = rowsOf(date).length > 0;
+            var past = date < TODAY;
+            var b = document.createElement("button");
+            b.type = "button";
+            b.textContent = d;
+            b.dataset.date = date;
+            b.disabled = past;
+            b.setAttribute("aria-pressed", on ? "true" : "false");
+            b.setAttribute("aria-label", longFmt.format(at(date)));
+            b.className = DAY + (past ? DAY_PAST : on ? DAY_ON : DAY_IDLE) + (date === TODAY ? DAY_TODAY : "");
+            grid.appendChild(b);
+        }
+        var n = count();
+        empty.hidden = n > 0;
+        hint.textContent = n >= MAX
+            ? "Hai raggiunto il massimo di " + MAX + " proposte."
+            : "Tocca i giorni che proponi. Ora e momento sono facoltativi.";
+    }
+
+    function addRow(date) {
+        if (count() >= MAX) return;
+        var row = template.content.firstElementChild.cloneNode(true);
+        row.dataset.date = date;
+        row.querySelector("[name=slot_date]").value = date;
+        row.querySelector(".slot-day").textContent = dayFmt.format(at(date));
+        // Calendar order: before the first row of a later day.
+        var later = null;
+        list.querySelectorAll(".slot-row").forEach(function (other) {
+            if (!later && other.dataset.date > date) later = other;
+        });
+        list.insertBefore(row, later);
+    }
+
+    grid.addEventListener("click", function (e) {
+        var b = e.target.closest("button[data-date]");
+        if (!b) return;
+        var date = b.dataset.date;
+        var rows = rowsOf(date);
+        if (rows.length) rows.forEach(function (row) { row.remove(); });
+        else addRow(date);
+        render();
+        // The grid was redrawn: give the focus back to the same day.
+        var again = grid.querySelector('button[data-date="' + date + '"]');
+        if (again) again.focus();
+    });
+
+    list.addEventListener("click", function (e) {
+        var row = e.target.closest(".slot-row");
+        if (!row) return;
+        if (e.target.closest(".slot-remove")) row.remove();
+        else if (e.target.closest(".slot-more")) addRow(row.dataset.date);
+        else return;
+        render();
+    });
+
+    prev.addEventListener("click", function () { view -= 1; render(); });
+    next.addEventListener("click", function () { view += 1; render(); });
+    render();
+})();
+</script>
+{% endblock %}

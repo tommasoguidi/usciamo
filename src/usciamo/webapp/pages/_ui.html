@@ -9,6 +9,28 @@
 {% set btn_danger = "w-full bg-red-700 hover:bg-red-800 text-white font-semibold py-3 rounded-xl active:translate-y-px transition-all" %}
 {% set card = "bg-surface rounded-2xl border border-line shadow-[0_2px_0_#f6d3de]" %}
 
+{% set check_row = "flex items-start gap-3 px-4 py-3.5 cursor-pointer" %}
+{% set check_box = "mt-0.5 w-5 h-5 rounded border-line text-primary focus:ring-primary" %}
+{% set icon_btn = "inline-flex items-center justify-center w-9 h-9 rounded-lg border border-line text-muted hover:bg-bg active:bg-line/40 transition-colors" %}
+
+{# An invite's status (Invite.status) as a chip: mint for yes, lavender for
+   seen, peach for sent, grey for a draft, soft red for no. #}
+{% set status_labels = {
+    "draft": "Bozza", "sent": "Inviato", "seen": "Visto",
+    "yes": "Ha detto sì", "no": "Ha detto no", "maybe": "Forse",
+} %}
+{% set status_classes = {
+    "draft": "bg-[#f3eef1] text-[#5b4a54]",
+    "sent": "bg-peach text-orange-800",
+    "seen": "bg-lavender text-violet-900",
+    "yes": "bg-mint text-green-900",
+    "no": "bg-red-50 text-red-800",
+    "maybe": "bg-amber-100 text-amber-900",
+} %}
+{% macro status_chip(status) %}
+<span class="px-2.5 py-1 rounded-full text-[13px] font-bold whitespace-nowrap {{ status_classes[status] }}">{{ status_labels[status] }}</span>
+{% endmacro %}
+
 {% macro logo(size="text-xl") %}
 <span class="{{ size }} font-extrabold tracking-tight text-ink">usci<span class="text-accent">amo</span><span class="text-primary">?</span></span>
 {% endmacro %}

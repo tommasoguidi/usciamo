@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block header %}
+{% import "_ui.html" as ui %}
+{{ ui.back_header("Riepilogo", "/") }}
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+<div class="max-w-xl mx-auto px-5 pt-5 space-y-5">
+    <div class="flex items-center justify-between gap-3">
+        <p class="text-sm text-muted">Bozza creata {{ invite.created_at | local_day }}. Controlla e pubblica.</p>
+        {{ ui.status_chip(invite.status) }}
+    </div>
+
+    {% if problems %}
+    <div class="px-4 py-3 rounded-xl text-sm border bg-red-50 border-red-200 text-red-800" role="alert">
+        <p class="font-bold">Prima di pubblicare:</p>
+        <ul class="list-disc pl-5">{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    {% set editable = true %}
+    {% include "_invite_summary.html" %}
+
+    <form method="post" action="/invites/{{ invite.id }}/publish">
+        <button type="submit" class="{{ ui.btn_primary }} disabled:opacity-40 disabled:shadow-none"{% if problems %} disabled{% endif %}
+                data-confirm="Una volta pubblicato l'invito non si può più modificare. Lo pubblichi?"
+                data-confirm-label="Pubblica">Pubblica e ottieni il link</button>
+    </form>
+    <form method="post" action="/invites/{{ invite.id }}/delete">
+        <button type="submit" class="w-full py-2 text-sm font-semibold text-red-700 hover:underline underline-offset-4"
+                data-confirm="Eliminare questa bozza? Non si può annullare." data-confirm-label="Elimina" data-confirm-danger>Elimina la bozza</button>
+    </form>
+</div>
+{% include "_confirm.html" %}
+{% endblock %}

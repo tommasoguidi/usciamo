@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block header %}
+{% import "_ui.html" as ui %}
+{{ ui.back_header("Per chi" if invite else "Nuovo invito", "/") }}
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+{% import "_wizard.html" as wizard %}
+<div class="max-w-xl mx-auto px-5 pt-5 space-y-5">
+    {{ wizard.steps("who", invite) }}
+    {% if error %}{{ ui.alert(error) }}{% endif %}
+
+    <form method="post" action="{{ '/invites/%d/who' % invite.id if invite else '/invites' }}" class="space-y-5">
+        <input type="hidden" name="then" value="{{ then }}">
+        {{ ui.field("recipient_name", "Chi inviti?", value=values.recipient_name, placeholder="Il suo nome, come lo scriveresti tu",
+                    extra='required maxlength="%d" autocomplete="off"' % name_max) }}
+        {{ ui.field("sender_name", "Come ti firmi?", value=values.sender_name, placeholder="Il tuo nome o un soprannome",
+                    extra='required maxlength="%d" autocomplete="off"' % name_max) }}
+        <div class="space-y-1.5">
+            <label class="{{ ui.label_class }}" for="message">Due righe per aprire (se vuoi)</label>
+            <textarea name="message" id="message" rows="3" maxlength="{{ message_max }}"
+                      placeholder="Ho una domanda per te." class="{{ ui.input_class }}">{{ values.message }}</textarea>
+        </div>
+        <button type="submit" class="{{ ui.btn_primary }}">Avanti</button>
+    </form>
+</div>
+{% endblock %}

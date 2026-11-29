@@ -1,6 +1,7 @@
 """The panel's Jinja environment, in its own module so that the app and its
 routers share one without importing each other."""
 
+import datetime as dt
 import hashlib
 from pathlib import Path
 
@@ -27,3 +28,30 @@ pages.env.globals.update(
     css_version=asset_version(_tailwind_css),
     webapp_url=WEBAPP_URL,
 )
+
+# Italian dates by hand: the copy must not depend on the server's locale.
+_DAYS = ("lun", "mar", "mer", "gio", "ven", "sab", "dom")
+_MONTHS = ("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
+
+
+def day_short(day: dt.date) -> str:
+    """ven 4 dic"""
+    return f"{_DAYS[day.weekday()]} {day.day} {_MONTHS[day.month - 1]}"
+
+
+def slot_text(slot) -> str:
+    """ven 4 dic, 20:30, cena: a proposed moment, with whatever it specifies."""
+    parts = [day_short(slot.date)]
+    if slot.time:
+        parts.append(slot.time.strftime("%H:%M"))
+    if slot.label:
+        parts.append(slot.label)
+    return ", ".join(parts)
+
+
+def local_day(moment: dt.datetime) -> str:
+    """The day of a stored (naive UTC) timestamp, on the creators' calendar."""
+    return day_short(moment.replace(tzinfo=dt.timezone.utc).astimezone().date())
+
+
+pages.env.filters.update(day_short=day_short, slot_text=slot_text, local_day=local_day)

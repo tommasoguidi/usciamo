@@ -103,6 +103,27 @@ def get_owned(db: Session, owner: User, invite_id: int) -> Invite | None:
     return db.query(Invite).filter(Invite.id == invite_id, Invite.owner_id == owner.id).first()
 
 
+def list_owned(db: Session, owner: User) -> list[Invite]:
+    """A creator's invites, newest first."""
+    return (
+        db.query(Invite)
+        .filter(Invite.owner_id == owner.id)
+        .order_by(Invite.created_at.desc(), Invite.id.desc())
+        .all()
+    )
+
+
+def last_sender_name(db: Session, owner: User) -> str | None:
+    """How the creator signed their latest invite, to prefill the next one."""
+    latest = (
+        db.query(Invite.sender_name)
+        .filter(Invite.owner_id == owner.id, Invite.sender_name.isnot(None))
+        .order_by(Invite.created_at.desc(), Invite.id.desc())
+        .first()
+    )
+    return latest[0] if latest else None
+
+
 def create_draft(
     db: Session, owner: User, *, recipient_name: str = "", sender_name: str = "", message: str = ""
 ) -> Invite:

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block header %}
+{% import "_ui.html" as ui %}
+{{ ui.back_header("Dove, o cosa", "/invites/%d/when" % invite.id) }}
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+{% import "_wizard.html" as wizard %}
+<div class="max-w-xl mx-auto px-5 pt-5 space-y-5">
+    {{ wizard.steps("what", invite) }}
+    {% if error %}{{ ui.alert(error) }}{% endif %}
+
+    <form method="post" action="/invites/{{ invite.id }}/what" class="space-y-5">
+        <input type="hidden" name="then" value="{{ then }}">
+
+        <ul id="option-rows" class="space-y-3">
+            {% for row in rows %}{{ wizard.option_row(row, 80, 140, 120) }}{% endfor %}
+        </ul>
+        <p id="option-empty" class="text-sm text-muted px-1"{% if rows %} hidden{% endif %}>
+            Nessuna proposta per ora. Puoi anche non farne: si decide insieme dopo il sì.
+        </p>
+        <template id="option-template-place">{{ wizard.option_row({"kind": "place", "title": "", "note": "", "address": ""}, 80, 140, 120) }}</template>
+        <template id="option-template-activity">{{ wizard.option_row({"kind": "activity", "title": "", "note": "", "address": ""}, 80, 140, 120) }}</template>
+
+        <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" data-add="place" class="{{ ui.btn_secondary }} disabled:opacity-40">+ Un posto</button>
+                <button type="button" data-add="activity" class="{{ ui.btn_secondary }} disabled:opacity-40">+ Un'idea</button>
+            </div>
+            <div class="flex flex-wrap gap-2" aria-label="Idee pronte">
+                {% for idea in ideas %}
+                <button type="button" data-idea="{{ idea }}" class="px-3 py-1.5 rounded-full bg-surface border border-line text-sm font-semibold hover:bg-bg active:bg-line/40 disabled:opacity-40 transition-colors">{{ idea }}</button>
+                {% endfor %}
+            </div>
+            <p id="option-hint" class="text-xs text-muted px-1" aria-live="polite"></p>
+        </div>
+
+        <div class="{{ ui.card }}">
+            <label class="{{ ui.check_row }}">
+                <input type="checkbox" name="allow_custom" value="on" class="{{ ui.check_box }}"{% if allow_custom %} checked{% endif %}>
+                <span>
+                    <span class="block text-[15px] font-semibold">Può proporre altro</span>
+                    <span class="block text-sm text-muted">Chi riceve l'invito può scrivere un'idea sua.</span>
+                </span>
+            </label>
+        </div>
+
+        <button type="submit" class="{{ ui.btn_primary }}">Avanti</button>
+    </form>
+</div>
+
+<script>
+(function () {
+    var MAX = {{ max_options }};
+    var list = document.getElementById("option-rows");
+    var empty = document.getElementById("option-empty");
+    var hint = document.getElementById("option-hint");
+    var adders = document.querySelectorAll("[data-add], [data-idea]");
+
+    function refresh() {
+        var n = list.querySelectorAll(".option-row").length;
+        empty.hidden = n > 0;
+        adders.forEach(function (b) { b.disabled = n >= MAX; });
+        hint.textContent = n >= MAX ? "Hai raggiunto il massimo di " + MAX + " proposte." : "";
+    }
+
+    function add(kind, title) {
+        if (list.querySelectorAll(".option-row").length >= MAX) return;
+        var template = document.getElementById("option-template-" + kind);
+        var row = template.content.firstElementChild.cloneNode(true);
+        var input = row.querySelector("[name=option_title]");
+        input.value = title || "";
+        list.appendChild(row);
+        refresh();
+        // A ready-made idea needs no typing; an empty row does.
+        if (!title) input.focus();
+    }
+
+    document.addEventListener("click", function (e) {
+        var adder = e.target.closest("[data-add]");
+        var idea = e.target.closest("[data-idea]");
+        var remove = e.target.closest(".option-remove");
+        if (adder) add(adder.dataset.add);
+        else if (idea) add("activity", idea.dataset.idea);
+        else if (remove) { remove.closest(".option-row").remove(); refresh(); }
+    });
+    refresh();
+})();
+</script>
+{% endblock %}

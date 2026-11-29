@@ -176,6 +176,10 @@ npm install && npm run watch:css     # optional: the real Tailwind build instead
 uv run pytest
 ```
 
+Until the first templates ship, set `OFFER_HIDDEN_TEMPLATES=true` in `.env` to
+find the starter in the wizard's style step: without a template an invite
+cannot be published.
+
 The stack is FastAPI, Jinja2, Tailwind and SQLAlchemy on SQLite, with a small
 scheduler container for the nightly jobs. Where things are:
 

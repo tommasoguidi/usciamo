@@ -1,7 +1,7 @@
 # webapp/app.py
-"""The creator panel: accounts, settings and admin pages, all invite-only and
-ported from poghiamo. Invites and the recipient's landing come next (see
-.claude/PLAN.md)."""
+"""The creator panel: accounts, settings and admin pages, ported from poghiamo,
+and the list of a creator's invites. The invite pages are in webapp/invites.py;
+the recipient's landing comes next (see .claude/PLAN.md)."""
 
 import logging
 from contextlib import asynccontextmanager
@@ -16,6 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from usciamo.config import SECRET_KEY, SESSION_HTTPS_ONLY, WEBAPP_URL
 from usciamo.database.engine import get_db, init_db
 from usciamo.database.models import PasswordResetToken, SignupCode, User
+from usciamo.landing import catalog
 from usciamo.services import invites, password_reset
 from usciamo.webapp.auth import (
     PASSWORD_ERRORS,
@@ -29,6 +30,7 @@ from usciamo.webapp.auth import (
     start_session,
     verify_password,
 )
+from usciamo.webapp.invites import router as invites_router
 from usciamo.webapp.templating import WEBAPP_DIR, pages
 
 logging.basicConfig(
@@ -72,6 +74,7 @@ app.add_middleware(
     same_site="lax",
 )
 app.mount("/static", StaticFiles(directory=str(WEBAPP_DIR / "static")), name="static")
+app.include_router(invites_router)
 
 
 @app.exception_handler(RedirectToLogin)
@@ -285,9 +288,16 @@ def reset_password(
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request, user: User = Depends(require_user)):
-    # The invites list lands here with the creator wizard; for now, its empty state.
-    return pages.TemplateResponse(request=request, name="home.html", context={"user": user})
+def home(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    return pages.TemplateResponse(
+        request=request,
+        name="home.html",
+        context={
+            "user": user,
+            "invites": invites.list_owned(db, user),
+            "template_names": {slug: info.name for slug, info in catalog.offered().items()},
+        },
+    )
 
 
 @app.get("/privacy", response_class=HTMLResponse)

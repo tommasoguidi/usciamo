@@ -36,3 +36,6 @@ TEMPLATES_DIR: Path = Path(
 EXTRA_TEMPLATES_DIRS: list[Path] = [
     Path(p) for p in os.getenv("EXTRA_TEMPLATES_DIRS", "").split(os.pathsep) if p.strip()
 ]
+# Development only: also offer creators the templates whose folder starts with
+# "_" (the starter), which are otherwise hidden.
+OFFER_HIDDEN_TEMPLATES: bool = os.getenv("OFFER_HIDDEN_TEMPLATES", "false").lower() == "true"

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block header %}
+{% import "_ui.html" as ui %}
+{{ ui.back_header("Stile", "/invites/%d/what" % invite.id) }}
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+{% import "_wizard.html" as wizard %}
+<div class="max-w-xl mx-auto px-5 pt-5 space-y-5">
+    {{ wizard.steps("style", invite) }}
+    {% if error %}{{ ui.alert(error) }}{% endif %}
+
+    {% if not templates %}
+    <div class="{{ ui.card }} px-5 py-6 text-sm text-muted">
+        Su questa istanza non c'è ancora nessuno stile tra cui scegliere. La bozza resta
+        salvata: potrai finirla quando ce ne sarà uno.
+    </div>
+    {% else %}
+    <form method="post" action="/invites/{{ invite.id }}/style" class="space-y-5">
+        <input type="hidden" name="then" value="{{ then }}">
+
+        <fieldset class="space-y-3">
+            <legend class="{{ ui.label_class }} mb-2">Come si presenta l'invito</legend>
+            {% for t in templates %}
+            <label class="{{ ui.card }} block p-4 cursor-pointer has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/30">
+                <span class="flex items-start gap-3">
+                    <input type="radio" name="template" value="{{ t.slug }}" required
+                           data-gag="{{ t.no_gag_limit }}" data-gendered="{{ 'yes' if t.gendered_copy else 'no' }}"
+                           class="mt-1 w-5 h-5 border-line text-primary focus:ring-primary"{% if t.slug == selected %} checked{% endif %}>
+                    <span class="space-y-1">
+                        <span class="flex items-center gap-2">
+                            <span class="text-[15px] font-extrabold">{{ t.name }}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-lavender text-violet-900 text-xs font-bold">{{ t.tone }}</span>
+                        </span>
+                        <span class="block text-sm text-muted">{{ t.description }}</span>
+                        <span class="block text-xs text-muted">
+                            {% if t.no_gag_limit %}Il No scappa {{ t.no_gag_limit }} volte prima di funzionare.{% else %}Nessuno scherzo: il No funziona subito.{% endif %}
+                        </span>
+                    </span>
+                </span>
+            </label>
+            {% endfor %}
+        </fieldset>
+
+        {# Shown only for the templates they apply to (see the script below). #}
+        <div id="gag-section" class="{{ ui.card }}">
+            <label class="{{ ui.check_row }}">
+                <input type="checkbox" name="sincere" value="on" class="{{ ui.check_box }}"{% if not gag_enabled %} checked{% endif %}>
+                <span>
+                    <span class="block text-[15px] font-semibold">Chiedilo sul serio</span>
+                    <span class="block text-sm text-muted">Senza lo scherzo: il No funziona al primo colpo.</span>
+                </span>
+            </label>
+        </div>
+
+        <fieldset id="gender-section" class="{{ ui.card }} p-4 space-y-3">
+            <legend class="sr-only">Come rivolgersi a chi riceve l'invito</legend>
+            <div>
+                <p class="text-[15px] font-semibold">Come ci rivolgiamo a {{ invite.recipient_name or "chi inviti" }}?</p>
+                <p class="text-sm text-muted">Questo stile declina qualche parola, come "sicura" o "sicuro".</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                {% for value, label in [("f", "Femminile"), ("m", "Maschile"), ("", "Neutro")] %}
+                <label class="block text-center py-2.5 rounded-xl border border-line text-sm font-semibold cursor-pointer has-[:checked]:bg-blush has-[:checked]:border-blush">
+                    <input type="radio" name="gender" value="{{ value }}" class="sr-only"{% if value == gender %} checked{% endif %}>
+                    {{ label }}
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <button type="submit" class="{{ ui.btn_primary }}">Avanti</button>
+    </form>
+
+    <script>
+    (function () {
+        var gag = document.getElementById("gag-section");
+        var gender = document.getElementById("gender-section");
+        function refresh() {
+            var chosen = document.querySelector("input[name=template]:checked");
+            gag.hidden = !chosen || chosen.dataset.gag === "0";
+            gender.hidden = !chosen || chosen.dataset.gendered !== "yes";
+        }
+        document.querySelectorAll("input[name=template]").forEach(function (radio) {
+            radio.addEventListener("change", refresh);
+        });
+        refresh();
+    })();
+    </script>
+    {% endif %}
+</div>
+{% endblock %}

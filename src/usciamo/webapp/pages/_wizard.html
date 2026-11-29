@@ -1,0 +1,80 @@
+{# Pieces of the new-invite wizard. Import inside the block that uses them:
+   {% import "_wizard.html" as wizard %}. #}
+{% import "_ui.html" as ui %}
+
+{% set step_names = [("who", "Per chi"), ("when", "Quando"), ("what", "Dove"), ("style", "Stile")] %}
+
+{# The four steps as pills. They become links once the draft exists. #}
+{% macro steps(current, invite=none) %}
+<nav aria-label="Passi dell'invito" class="grid grid-cols-4 gap-1.5 text-center text-[13px] font-bold">
+    {% for key, label in step_names %}
+    {% set classes = "py-2 rounded-full border " ~ ("bg-ink border-ink text-bg" if key == current else "bg-surface border-line text-muted") %}
+    {% if invite and key != current %}
+    <a href="/invites/{{ invite.id }}/{{ key }}" class="{{ classes }} hover:text-ink transition-colors">{{ label }}</a>
+    {% else %}
+    <span class="{{ classes }}"{% if key == current %} aria-current="step"{% endif %}>{{ label }}</span>
+    {% endif %}
+    {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro cross() %}
+<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+{% endmacro %}
+
+{# One proposed moment: a day with an optional time and an optional named part
+   of the day. The page's script clones it from a <template> for new days. #}
+{% macro slot_row(row, labels) %}
+<li class="slot-row {{ ui.card }} p-3 space-y-2.5" data-date="{{ row.date }}">
+    <input type="hidden" name="slot_date" value="{{ row.date }}">
+    <div class="flex items-center justify-between gap-2">
+        <span class="slot-day inline-block text-[15px] font-extrabold first-letter:uppercase">{{ row.day }}</span>
+        <span class="flex items-center gap-1.5">
+            <button type="button" class="slot-more h-9 px-3 rounded-lg border border-line text-xs font-bold text-primary hover:bg-bg active:bg-line/40 transition-colors">+ orario</button>
+            <button type="button" class="slot-remove {{ ui.icon_btn }}" aria-label="Togli questa proposta">{{ cross() }}</button>
+        </span>
+    </div>
+    <div class="grid grid-cols-2 gap-2.5">
+        <label class="space-y-1">
+            <span class="{{ ui.label_class }}">Ora</span>
+            <input type="time" name="slot_time" value="{{ row.time }}" class="{{ ui.input_class }}">
+        </label>
+        <label class="space-y-1">
+            <span class="{{ ui.label_class }}">Momento</span>
+            <select name="slot_label" class="{{ ui.input_class }}">
+                <option value="">a scelta</option>
+                {% for label in labels %}
+                <option value="{{ label }}"{% if label == row.label %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+                {% if row.label and row.label not in labels %}
+                <option value="{{ row.label }}" selected>{{ row.label }}</option>
+                {% endif %}
+            </select>
+        </label>
+    </div>
+</li>
+{% endmacro %}
+
+{# One proposed place or idea. Every row posts the same four fields, so the
+   server can rebuild the rows by position. #}
+{% macro option_row(row, title_max, note_max, address_max) %}
+{% set place = row.kind == "place" %}
+<li class="option-row {{ ui.card }} p-3 space-y-2.5">
+    <input type="hidden" name="option_kind" value="{{ row.kind }}">
+    <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-muted">{{ "Un posto" if place else "Un'idea" }}</span>
+        <button type="button" class="option-remove {{ ui.icon_btn }}" aria-label="Togli questa proposta">{{ cross() }}</button>
+    </div>
+    <input type="text" name="option_title" value="{{ row.title }}" maxlength="{{ title_max }}"
+           placeholder="{{ 'Nome del posto' if place else 'Cosa facciamo?' }}" aria-label="{{ 'Nome del posto' if place else 'Cosa facciamo' }}"
+           class="{{ ui.input_class }}">
+    {% if place %}
+    <input type="text" name="option_address" value="{{ row.address }}" maxlength="{{ address_max }}"
+           placeholder="Indirizzo (se vuoi)" aria-label="Indirizzo" class="{{ ui.input_class }}">
+    {% else %}
+    <input type="hidden" name="option_address" value="">
+    {% endif %}
+    <input type="text" name="option_note" value="{{ row.note }}" maxlength="{{ note_max }}"
+           placeholder="Una nota (se vuoi)" aria-label="Nota" class="{{ ui.input_class }}">
+</li>
+{% endmacro %}

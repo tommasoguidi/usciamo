@@ -1,0 +1,68 @@
+{# What an invite says, section by section. Included with `invite` and
+   `template` (its registry entry, or none) in the context; `editable` adds a
+   link from each section to the wizard step that changes it. #}
+{% import "_ui.html" as ui %}
+
+{% macro section(title, step) %}
+<section class="{{ ui.card }} p-4 space-y-2">
+    <div class="flex items-center justify-between gap-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-muted">{{ title }}</h2>
+        {% if editable %}
+        <a href="/invites/{{ invite.id }}/{{ step }}?then=review" class="text-sm font-semibold text-primary hover:underline underline-offset-4">Modifica</a>
+        {% endif %}
+    </div>
+    {{ caller() }}
+</section>
+{% endmacro %}
+
+<div class="space-y-3">
+    {% call section("Per chi", "who") %}
+    <p class="text-[15px]">
+        <span class="font-extrabold">{{ invite.recipient_name or "Senza nome" }}</span>,
+        da parte di <span class="font-extrabold">{{ invite.sender_name or "?" }}</span>
+    </p>
+    {% if invite.message %}<p class="text-sm italic text-muted">“{{ invite.message }}”</p>{% endif %}
+    {% endcall %}
+
+    {% call section("Quando", "when") %}
+    {% if invite.slots %}
+    <ul class="space-y-1 text-[15px]">
+        {% for slot in invite.slots %}<li><span class="inline-block first-letter:uppercase">{{ slot | slot_text }}</span></li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-muted">Nessuna data proposta.</p>
+    {% endif %}
+    {% if invite.allow_custom_slot %}<p class="text-sm text-muted">Può proporre un altro giorno.</p>{% endif %}
+    {% endcall %}
+
+    {% call section("Dove, o cosa", "what") %}
+    {% if invite.options %}
+    <ul class="space-y-2 text-[15px]">
+        {% for option in invite.options %}
+        <li>
+            <span class="font-semibold">{{ option.title }}</span>
+            {% if option.address %}<span class="block text-sm text-muted">{{ option.address }}</span>{% endif %}
+            {% if option.note %}<span class="block text-sm text-muted">{{ option.note }}</span>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-muted">Nessun posto o idea proposti.</p>
+    {% endif %}
+    {% if invite.allow_custom_option %}<p class="text-sm text-muted">Può proporre altro.</p>{% endif %}
+    {% endcall %}
+
+    {% call section("Stile", "style") %}
+    {% if template %}
+    <p class="text-[15px] font-semibold">{{ template.name }}</p>
+    <p class="text-sm text-muted">
+        {% if template.no_gag_limit and invite.gag_enabled %}Il No scappa {{ template.no_gag_limit }} volte prima di funzionare.{% else %}Senza scherzo: il No funziona subito.{% endif %}
+        {% if template.gendered_copy %}Parole al {{ {"f": "femminile", "m": "maschile"}.get(invite.recipient_gender, "neutro") }}.{% endif %}
+    </p>
+    {% elif invite.template_slug %}
+    <p class="text-sm text-muted">Lo stile scelto non è più disponibile.</p>
+    {% else %}
+    <p class="text-sm text-muted">Nessuno stile scelto.</p>
+    {% endif %}
+    {% endcall %}
+</div>

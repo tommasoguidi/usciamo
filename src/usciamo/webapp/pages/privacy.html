@@ -5,35 +5,69 @@
 {% endblock %}
 
 {% block content %}
-{# Describes what is stored TODAY. Extend it in the same change that starts
-   storing invites, recipients' answers or push subscriptions. #}
+{# Describes what the app keeps. It already covers the recipient's side (first
+   opening, answer, dodges), whose columns exist; recheck that section when the
+   landing ships (phase 2). Extend it in the same change that adds anything
+   else: the song preview played from Apple, push subscriptions. #}
 <div class="max-w-3xl mx-auto px-6 pt-6">
 
     <div class="space-y-6 text-sm leading-relaxed">
         <p>
-            usciamo è un servizio personale, accessibile solo su invito, per creare inviti a uscire
-            da mandare con un link. Questa pagina descrive, in parole semplici, cosa viene
-            conservato e perché.
+            usciamo è un servizio personale per creare inviti a uscire da mandare con un link.
+            Ci si registra solo con un codice ricevuto da chi lo gestisce. Questa pagina descrive,
+            in parole semplici, cosa viene conservato e perché.
         </p>
 
         <div>
-            <h2 class="text-base font-extrabold mb-2">Cosa conserviamo</h2>
+            <h2 class="text-base font-extrabold mb-2">Se crei inviti</h2>
             <p>
-                Il tuo nome utente e un hash della tua password (mai la password in chiaro).
-                Se chiedi di reimpostare la password, per 72 ore teniamo anche un hash del link
-                che ti viene mandato, poi lo cancelliamo.
-                Nient'altro. Nessuna email, nessun nome reale, nessuna analisi del traffico,
-                nessun tracciamento di alcun tipo.
+                Conserviamo il tuo nome utente e un hash della tua password (mai la password in
+                chiaro). Se chiedi di reimpostare la password, per 72 ore teniamo anche un hash
+                del link che ti viene mandato, poi lo cancelliamo.
+            </p>
+            <p class="mt-2">
+                Di ogni invito conserviamo quello che scrivi tu: il nome di chi inviti, la tua
+                firma, il messaggio, le date e i posti che proponi, lo stile scelto. Se lo stile
+                declina qualche parola al maschile o al femminile e tu lo indichi, anche quello.
+                Non ti chiediamo email né numero di telefono, né tuoi né di chi inviti: il link
+                lo mandi tu, noi non inviamo nulla a nessuno.
+            </p>
+        </div>
+
+        <div>
+            <h2 class="text-base font-extrabold mb-2">Se hai ricevuto un invito</h2>
+            <p>
+                Chi ti ha invitato ha scritto il tuo nome, come ha voluto, e la sua proposta.
+                Quando apri il link registriamo il momento della prima apertura. Quando rispondi,
+                la tua risposta: sì, no o forse, il giorno e il posto che scegli o proponi, le
+                righe che scrivi e quante volte il No è scappato prima che tu riuscissi a premerlo.
+            </p>
+            <p class="mt-2">
+                Tutto questo lo vede solo chi ti ha invitato. Non devi registrarti, non usiamo
+                cookie per te e tra i dati dell'invito non c'è nulla sul tuo dispositivo. Se vuoi
+                che la tua risposta sparisca, chiedi a chi ti ha invitato di eliminare l'invito:
+                viene cancellato subito, risposta compresa.
             </p>
         </div>
 
         <div>
             <h2 class="text-base font-extrabold mb-2">Cookie</h2>
             <p>
-                Un solo cookie di sessione, strettamente necessario, ti tiene collegato. Non
-                serve al tracciamento e contiene solo un identificativo della sessione. Per
-                questo tipo di cookie non è richiesto alcun banner di consenso, e non ce ne
-                sono altri.
+                Un solo cookie di sessione, strettamente necessario, tiene collegato chi crea
+                inviti. Non serve al tracciamento e contiene solo un identificativo della
+                sessione. Per questo tipo di cookie non è richiesto alcun banner di consenso, e
+                non ce ne sono altri. Nessuna analisi del traffico, nessun contenuto di terze
+                parti.
+            </p>
+        </div>
+
+        <div>
+            <h2 class="text-base font-extrabold mb-2">Registro tecnico</h2>
+            <p>
+                Come ogni server web, il nostro tiene un registro tecnico delle richieste:
+                indirizzo IP, data e ora, pagina richiesta e tipo di browser. Serve solo a
+                capire guasti e abusi, non viene collegato agli inviti e si sovrascrive da solo
+                quando raggiunge una dimensione massima.
             </p>
         </div>
 
@@ -48,9 +82,11 @@
         <div>
             <h2 class="text-base font-extrabold mb-2">Cancellazione</h2>
             <p>
-                Puoi eliminare il tuo account in qualsiasi momento da Impostazioni › Elimina
-                account: viene cancellato subito, insieme a tutto ciò che contiene. I backup
-                notturni del server vengono sovrascritti entro due settimane.
+                Un invito resta finché non lo elimini: dalla sua pagina puoi cancellarlo in
+                qualsiasi momento, con la risposta ricevuta. Puoi anche eliminare il tuo account
+                da Impostazioni › Elimina account: viene cancellato subito, insieme a tutti i
+                tuoi inviti e alle loro risposte. I backup notturni del server vengono
+                sovrascritti entro due settimane.
             </p>
         </div>
 
