@@ -4,7 +4,7 @@ slug = "pookie"
 name = "Pookie"
 description = "Un cuoricino che supplica: a ogni no il Sì cresce e lui ci resta peggio."
 tone = "dolce"
-version = "0.9.0"
+version = "1.0.0"
 license = "MIT"
 authors = ["usciamo"]
 

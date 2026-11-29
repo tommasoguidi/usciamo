@@ -5,10 +5,9 @@ link, with its look, its jokes and its flow. Templates are self-contained static
 bundles, independent of each other and of the app, so anyone can add one
 without touching the app's code.
 
-> **Status: draft, and working.** Everything below is what the app does today,
-> and the three templates in this folder are written against it. Small changes
-> are still possible until `schema = 1` is declared stable, which waits for a
-> round of checks on real phones.
+> **Status: stable.** `schema = 1`, the contract described below, is stable
+> since 2026-11-30, and the three templates in this folder are written against
+> it. What that promises is under [Compatibility](#compatibility).
 
 ## Layout
 
@@ -104,7 +103,7 @@ source = "https://fonts.google.com/specimen/Caveat"
   a phone, in the proportions of 390 by 844 (the ones here are twice that, for
   sharp screens): creators see it where they choose.
 
-## Runtime contract (draft)
+## Runtime contract
 
 ### How a template is served
 
@@ -283,6 +282,28 @@ only the note: whatever was picked before it is dropped.
 `no_attempts`, `shape` (not the object above), `not_found` (the invite is
 gone) or `network` (the request did not get through: let the recipient try
 again). The recipient can answer again later: the new answer replaces the old.
+
+## Compatibility
+
+A template that is valid today keeps working: that is what stable means here.
+
+- The invite data only grows. New keys may appear, and a template ignores the
+  ones it does not know; a key that exists is never removed, renamed or given
+  another meaning.
+- An answer shaped as under "Answer" keeps being accepted.
+- The SDK keeps `ready()`, `track()` and `answer()` as they are, and the song's
+  player keeps its element, its five pieces and its three states. Fixes to how
+  the SDK behaves (browsers change, phones differ) reach every template without
+  any of them changing: it is one file, served by the app.
+- New manifest fields are optional, and an old manifest goes on meaning what it
+  meant.
+- The file rules may still be tightened when safety asks for it. The validator
+  says what to change, and the templates in this repository are fixed in the
+  same change.
+
+A change that would break any of this is a new contract: `schema = 2` and
+`/sdk/v2/`, with `schema = 1` templates served as before until every one of
+them has moved.
 
 ## Content rules
 

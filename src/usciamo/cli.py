@@ -6,6 +6,7 @@ In a checkout:   uv run usciamo-admin templates new <slug>
 """
 
 import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -75,7 +76,8 @@ def templates_validate(paths: list[str]) -> int:
 
 
 def templates_new(slug: str, dest: str | None) -> int:
-    """Copy the starter into a new template folder and stamp its slug."""
+    """Copy the starter into a new template folder, stamp its slug and start
+    its own version count."""
     if not registry.SLUG_RE.match(slug):
         print("The slug takes lowercase letters, digits and dashes (2 to 40).", file=sys.stderr)
         return 2
@@ -86,11 +88,13 @@ def templates_new(slug: str, dest: str | None) -> int:
         return 1
     shutil.copytree(starter, target)
     manifest = target / registry.MANIFEST
-    manifest.write_text(
+    text = (
         manifest.read_text(encoding="utf-8")
         .replace('slug = "starter"', f'slug = "{slug}"', 1)
-        .replace('name = "Starter"', f'name = "{slug.replace("-", " ").capitalize()}"', 1),
-        encoding="utf-8",
+        .replace('name = "Starter"', f'name = "{slug.replace("-", " ").capitalize()}"', 1)
+    )
+    manifest.write_text(
+        re.sub(r'^version = ".*"$', 'version = "0.1.0"', text, count=1, flags=re.MULTILINE), encoding="utf-8"
     )
     print(f"Created {target}. Edit template.toml, then: usciamo-admin templates validate {target}")
     return 0

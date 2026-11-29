@@ -129,10 +129,9 @@ The rules in short:
 - phones first, accessible, and only fonts and images you are allowed to share,
   credited in the manifest.
 
-The spec is still a draft: everything in it works today, and the three
-templates in the repository are written against it. Small changes are possible
-until `schema = 1` is declared stable, which waits for a round of checks on
-real phones. Feedback on the spec is as welcome as templates.
+The contract is stable (`schema = 1`): a template that is valid today keeps
+working, and a change that would break it becomes a new version served next to
+the old one. Feedback on the spec is as welcome as templates.
 
 Templates you would rather keep to yourself can live outside the repository,
 in any folder listed in `EXTRA_TEMPLATES_DIRS`: they work on your instance only.

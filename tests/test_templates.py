@@ -213,7 +213,7 @@ def test_a_bundle_with_file_problems_still_loads_by_its_manifest(tpl):
         ('slug = "sample"', 'slug = "other"', "slug: must match"),
         ("schema = 1", "schema = 2", "schema: must be 1"),
         ('tone = "dolce"', 'tone = "piccante"', "tone: one of"),
-        ('version = "0.6.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
+        ('version = "1.0.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
         ('answers = ["yes", "no"]', 'answers = ["yes"]', "must include both yes and no"),
         ('answers = ["yes", "no"]', 'answers = ["yes", "no", "boh"]', "features.answers"),
         ('authors = ["usciamo"]', "authors = []", "authors:"),
@@ -279,6 +279,8 @@ def test_cli_new_copies_the_starter(tmp_path, capsys):
     assert cli.main(["templates", "new", "my-template", "--dest", str(tmp_path)]) == 0
     info = registry.load(tmp_path / "my-template")
     assert info.slug == "my-template" and info.name == "My template"
+    # The starter's version is the starter's: a copy begins its own count.
+    assert info.version == "0.1.0" and registry.load(STARTER).version == "1.0.0"
     assert cli.main(["templates", "new", "my-template", "--dest", str(tmp_path)]) == 1
     assert cli.main(["templates", "new", "Bad_Slug", "--dest", str(tmp_path)]) == 2
 
