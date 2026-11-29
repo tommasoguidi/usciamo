@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un invito per te</title>
+<link rel="stylesheet" href="style.css">
+<!-- The SDK is the template's only channel to the app (see templates/README.md). -->
+<script src="/sdk/v1/usciamo.js"></script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<main class="card">
+
+  <section id="ask" data-screen>
+    <p class="hello">Ciao <span data-recipient></span>,</p>
+    <p class="message" id="message"></p>
+    <h1 tabindex="-1">Ti va di uscire con me?</h1>
+    <div class="answers">
+      <button type="button" id="yes" class="btn btn-yes">Sì</button>
+      <button type="button" id="no" class="btn btn-no">No</button>
+    </div>
+  </section>
+
+  <section id="pick" data-screen hidden>
+    <h2 tabindex="-1">Che bello! Allora:</h2>
+    <form id="pick-form" novalidate>
+      <fieldset id="slots">
+        <legend>Quando?</legend>
+      </fieldset>
+      <fieldset id="options">
+        <legend>Cosa facciamo?</legend>
+      </fieldset>
+      <label class="note-label" for="note">Due righe per <span data-sender></span> (se vuoi)</label>
+      <textarea id="note" maxlength="500" rows="3"></textarea>
+      <p class="error" id="pick-error" role="alert"></p>
+      <button type="submit" class="btn btn-yes">Invia</button>
+    </form>
+  </section>
+
+  <section id="done" data-screen hidden>
+    <h2 tabindex="-1">È un appuntamento!</h2>
+    <p><span data-sender></span> riceverà la tua risposta.</p>
+  </section>
+
+  <section id="declined" data-screen hidden>
+    <h2 tabindex="-1">Ricevuto.</h2>
+    <p>Grazie della sincerità, <span data-recipient></span>.</p>
+  </section>
+
+</main>
+</body>
+</html>

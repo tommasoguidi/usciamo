@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block header %}
+<h1 class="text-2xl font-extrabold text-ink">Privacy</h1>
+{% endblock %}
+
+{% block content %}
+{# Describes what is stored TODAY. Extend it in the same change that starts
+   storing invites, recipients' answers or push subscriptions. #}
+<div class="max-w-3xl mx-auto px-6 pt-6">
+
+    <div class="space-y-6 text-sm leading-relaxed">
+        <p>
+            usciamo è un servizio personale, accessibile solo su invito, per creare inviti a uscire
+            da mandare con un link. Questa pagina descrive, in parole semplici, cosa viene
+            conservato e perché.
+        </p>
+
+        <div>
+            <h2 class="text-base font-extrabold mb-2">Cosa conserviamo</h2>
+            <p>
+                Il tuo nome utente e un hash della tua password (mai la password in chiaro).
+                Se chiedi di reimpostare la password, per 72 ore teniamo anche un hash del link
+                che ti viene mandato, poi lo cancelliamo.
+                Nient'altro. Nessuna email, nessun nome reale, nessuna analisi del traffico,
+                nessun tracciamento di alcun tipo.
+            </p>
+        </div>
+
+        <div>
+            <h2 class="text-base font-extrabold mb-2">Cookie</h2>
+            <p>
+                Un solo cookie di sessione, strettamente necessario, ti tiene collegato. Non
+                serve al tracciamento e contiene solo un identificativo della sessione. Per
+                questo tipo di cookie non è richiesto alcun banner di consenso, e non ce ne
+                sono altri.
+            </p>
+        </div>
+
+        <div>
+            <h2 class="text-base font-extrabold mb-2">Dove</h2>
+            <p>
+                Tutto è conservato su un singolo server ospitato da Hetzner in Germania (UE).
+                I dati non lasciano mai quel server, non vengono condivisi e non vengono venduti.
+            </p>
+        </div>
+
+        <div>
+            <h2 class="text-base font-extrabold mb-2">Cancellazione</h2>
+            <p>
+                Puoi eliminare il tuo account in qualsiasi momento da Impostazioni › Elimina
+                account: viene cancellato subito, insieme a tutto ciò che contiene. I backup
+                notturni del server vengono sovrascritti entro due settimane.
+            </p>
+        </div>
+
+        <p class="pt-2"><a href="/" class="text-primary font-semibold hover:underline underline-offset-4">Torna a usciamo</a></p>
+    </div>
+</div>
+{% endblock %}

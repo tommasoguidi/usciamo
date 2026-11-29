@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block header %}
+<h1 class="text-2xl font-extrabold text-ink">Impostazioni</h1>
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+<div class="max-w-3xl mx-auto px-5 pt-5 pb-8 space-y-6">
+
+    <p class="px-1 text-sm text-muted">Collegato come <span class="font-bold text-ink">{{ user.username }}</span>.</p>
+
+    {% call ui.group("Account") %}
+        {{ ui.row("/settings/password", "Password e dispositivi", "key") }}
+        {{ ui.row("/settings/delete", "Elimina account", "trash", danger=true) }}
+    {% endcall %}
+
+    {% call ui.group("Info") %}
+        {{ ui.row("/privacy", "Privacy", "shield") }}
+    {% endcall %}
+
+    {% if admin %}
+    {% call ui.group("Admin") %}
+        {{ ui.row("/settings/admin/codes", "Codici di registrazione", "ticket",
+                  detail=admin.codes ~ " attiv" ~ ("o" if admin.codes == 1 else "i")) }}
+        {{ ui.row("/settings/admin/users", "Utenti", "users",
+                  detail=admin.users ~ " registrat" ~ ("o" if admin.users == 1 else "i")) }}
+    {% endcall %}
+    {% endif %}
+
+    <form action="/logout" method="POST">
+        <button type="submit" class="{{ ui.btn_secondary }}">Esci</button>
+    </form>
+</div>
+{% endblock %}

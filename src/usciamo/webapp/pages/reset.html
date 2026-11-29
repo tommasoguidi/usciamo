@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+<div class="min-h-[85vh] flex items-center justify-center p-6">
+    <div class="w-full max-w-sm">
+
+        <div class="flex flex-col items-center mb-10">
+            <h1>{{ ui.logo("text-3xl") }}</h1>
+        </div>
+
+        <div class="{{ ui.card }} p-8">
+            <h2 class="text-xl font-extrabold text-ink mb-8 text-center">Nuova password</h2>
+
+            {% if username %}
+            <p class="mb-6 text-sm text-muted text-center">
+                Account <span class="text-ink font-semibold">{{ username }}</span>.
+                Dopo il cambio esci da tutti gli altri dispositivi.
+            </p>
+
+            {% if error %}<div class="mb-6">{{ ui.alert(error) }}</div>{% endif %}
+
+            <form action="/reset" method="POST" class="space-y-5">
+                <input type="hidden" name="token" value="{{ token }}">
+                {# Lets password managers file the new password under the right account. #}
+                <input type="text" name="username" value="{{ username }}" autocomplete="username" hidden>
+                {{ ui.field("new_password", "Nuova password", type="password", placeholder="minimo 6 caratteri", extra='required autofocus minlength="6" autocomplete="new-password"') }}
+                {{ ui.field("confirm_password", "Conferma password", type="password", placeholder="ripetila", extra='required minlength="6" autocomplete="new-password"') }}
+                <button type="submit" class="{{ ui.btn_primary }} mt-2">Salva e accedi</button>
+            </form>
+            {% else %}
+            {{ ui.alert("Link non valido, già usato o scaduto. Chiedine uno nuovo a chi ti ha dato il codice.") }}
+            {% endif %}
+
+            <div class="mt-8 text-center">
+                <a href="/login" class="text-sm text-primary font-semibold hover:underline underline-offset-4">Vai all'accesso</a>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+<div class="min-h-[85vh] flex items-center justify-center p-6">
+    <div class="w-full max-w-sm">
+
+        <div class="flex flex-col items-center mb-10 gap-2">
+            <svg class="w-12 h-12" viewBox="0 0 24 24" fill="#f9a8c7" stroke="#e8457e" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
+            <h1>{{ ui.logo("text-3xl") }}</h1>
+            <p class="text-sm text-muted">Inviti per uscire, da mandare con un link</p>
+        </div>
+
+        <div class="{{ ui.card }} p-8">
+            <h2 class="text-xl font-extrabold text-ink mb-8 text-center">Accedi</h2>
+
+            {% if error %}<div class="mb-6">{{ ui.alert(error) }}</div>{% endif %}
+
+            <form action="/login" method="POST" class="space-y-5">
+                {{ ui.field("username", "Nome utente", placeholder="il_tuo_nome", extra='required autofocus autocomplete="username"') }}
+                {{ ui.field("password", "Password", type="password", id="login_password", placeholder="••••••••", extra='required autocomplete="current-password"') }}
+                <button type="submit" class="{{ ui.btn_primary }} mt-2">Accedi</button>
+            </form>
+
+            <div class="mt-8 text-center space-y-4">
+                <p class="text-sm text-muted">
+                    Hai un codice?
+                    <a href="/signup" class="text-primary font-semibold hover:underline underline-offset-4">Registrati</a>
+                </p>
+                <p class="text-xs text-muted">
+                    Password dimenticata? Chiedi un link per reimpostarla a chi ti ha dato il codice.
+                </p>
+                <div class="pt-4 border-t border-line">
+                    <p class="text-[11px] text-muted uppercase tracking-widest leading-relaxed px-2">
+                        Questo sito usa un cookie di sessione per tenerti collegato. Nessun tracciamento.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

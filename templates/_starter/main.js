@@ -1,0 +1,146 @@
+// The starter: the smallest complete flow (question, pick, answer). Copy it with
+// `usciamo-admin templates new <slug>` and make it yours. The rules every
+// template follows are in templates/README.md.
+
+const NO_LABELS = ["No", "Sicura?", "Pensaci bene", "Ultima occasione"];
+
+let invite;
+let noAttempts = 0;
+
+function $(selector) {
+  return document.querySelector(selector);
+}
+
+function show(id) {
+  for (const screen of document.querySelectorAll("[data-screen]")) {
+    screen.hidden = screen.id !== id;
+  }
+  // Focus the new heading, so keyboard and screen reader users follow along.
+  document.querySelector(`#${id} [tabindex="-1"]`)?.focus();
+}
+
+function fillText(selector, text) {
+  // Always textContent: names and notes come from people, never trust them as HTML.
+  for (const el of document.querySelectorAll(selector)) el.textContent = text;
+}
+
+function slotText(slot) {
+  const date = new Date(`${slot.date}T12:00:00`);
+  const day = new Intl.DateTimeFormat(invite.locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(date);
+  return [day, slot.time, slot.label].filter(Boolean).join(", ");
+}
+
+function choice(name, value, title, detail) {
+  const label = document.createElement("label");
+  label.className = "choice";
+  const input = document.createElement("input");
+  input.type = "radio";
+  input.name = name;
+  input.value = value;
+  const text = document.createElement("span");
+  text.textContent = title;
+  if (detail) {
+    const small = document.createElement("small");
+    small.textContent = detail;
+    text.append(small);
+  }
+  label.append(input, text);
+  return label;
+}
+
+function customChoice(name, placeholder) {
+  const wrap = choice(name, "custom", "Propongo io");
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "custom";
+  input.id = `${name}-custom`;
+  input.maxLength = 200;
+  input.placeholder = placeholder;
+  input.setAttribute("aria-label", placeholder);
+  wrap.querySelector("span").append(input);
+  return wrap;
+}
+
+function buildPicker() {
+  const slots = $("#slots");
+  for (const slot of invite.slots) slots.append(choice("slot", slot.id, slotText(slot)));
+  if (invite.allow_custom_slot) slots.append(customChoice("slot", "quando ti va?"));
+  slots.hidden = slots.querySelectorAll("input[type=radio]").length === 0;
+
+  const options = $("#options");
+  for (const option of invite.options) {
+    options.append(choice("option", option.id, option.title, option.note || option.address));
+  }
+  if (invite.allow_custom_option) options.append(customChoice("option", "cosa ti va?"));
+  options.hidden = options.querySelectorAll("input[type=radio]").length === 0;
+}
+
+// Reads one radio group: a listed id, a custom text, or nothing picked.
+function picked(name) {
+  const radio = document.querySelector(`input[name=${name}]:checked`);
+  if (!radio) return { id: null, custom: null };
+  if (radio.value !== "custom") return { id: radio.value, custom: null };
+  const custom = $(`#${name}-custom`).value.trim();
+  return { id: null, custom: custom || null };
+}
+
+async function send(payload) {
+  try {
+    await usciamo.answer({ ...payload, no_attempts: noAttempts });
+    show(payload.answer === "no" ? "declined" : "done");
+  } catch {
+    $("#pick-error").textContent = "Non è partita, riprova tra un attimo.";
+  }
+}
+
+function onNo() {
+  const gag = invite.no_gag;
+  // The gag always ends: after `limit` dodges the No works (a template rule).
+  if (gag.enabled && noAttempts < gag.limit) {
+    noAttempts += 1;
+    usciamo.track("no_attempt");
+    document.documentElement.style.setProperty("--n", noAttempts);
+    $("#no").textContent =
+      noAttempts >= gag.limit ? "No, davvero" : NO_LABELS[Math.min(noAttempts, NO_LABELS.length - 1)];
+    return;
+  }
+  send({ answer: "no", slot_id: null, custom_slot: null, option_id: null, custom_option: null, note: null });
+}
+
+function onSubmit(event) {
+  event.preventDefault();
+  const slot = picked("slot");
+  const option = picked("option");
+  const needSlot = !$("#slots").hidden && !slot.id && !slot.custom;
+  const needOption = !$("#options").hidden && !option.id && !option.custom;
+  if (needSlot || needOption) {
+    $("#pick-error").textContent = "Scegli un quando e un cosa.";
+    return;
+  }
+  $("#pick-error").textContent = "";
+  send({
+    answer: "yes",
+    slot_id: slot.id,
+    custom_slot: slot.custom,
+    option_id: option.id,
+    custom_option: option.custom,
+    note: $("#note").value.trim() || null,
+  });
+}
+
+async function main() {
+  invite = await usciamo.ready();
+  fillText("[data-recipient]", invite.recipient);
+  fillText("[data-sender]", invite.sender);
+  $("#message").textContent = invite.message || "";
+  buildPicker();
+  $("#yes").addEventListener("click", () => show("pick"));
+  $("#no").addEventListener("click", onNo);
+  $("#pick-form").addEventListener("submit", onSubmit);
+}
+
+main();

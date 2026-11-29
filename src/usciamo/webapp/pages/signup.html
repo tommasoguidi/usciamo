@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+<div class="min-h-[85vh] flex items-center justify-center p-6">
+    <div class="w-full max-w-sm">
+
+        <div class="flex flex-col items-center mb-10 gap-2">
+            <h1>{{ ui.logo("text-3xl") }}</h1>
+            <p class="text-sm text-muted text-center">Solo su invito. Chiedi il codice a chi ti ha parlato di usciamo.</p>
+        </div>
+
+        <div class="{{ ui.card }} p-8">
+            <h2 class="text-xl font-extrabold text-ink mb-8 text-center">Registrati</h2>
+
+            {% if error %}<div class="mb-6">{{ ui.alert(error) }}</div>{% endif %}
+
+            <form action="/signup" method="POST" class="space-y-5">
+                {{ ui.field("code", "Codice di registrazione", value=code or "", placeholder="bright-forest-42", extra="required") }}
+                {{ ui.field("username", "Nome utente", placeholder="il_tuo_nome", extra='required minlength="3" maxlength="32" autocomplete="username"') }}
+                {{ ui.field("password", "Password", type="password", placeholder="minimo 6 caratteri", extra='required minlength="6" autocomplete="new-password"') }}
+                {{ ui.field("confirm_password", "Conferma password", type="password", placeholder="ripetila", extra='required minlength="6" autocomplete="new-password"') }}
+                <button type="submit" class="{{ ui.btn_primary }} mt-2">Crea account</button>
+            </form>
+
+            <p class="mt-4 text-xs text-muted text-center">
+                Quali dati teniamo e perché:
+                <a href="/privacy" class="underline underline-offset-4 hover:text-ink">privacy</a>.
+            </p>
+
+            <div class="mt-8 text-center">
+                <p class="text-sm text-muted">
+                    Hai già un account?
+                    <a href="/login" class="text-primary font-semibold hover:underline underline-offset-4">Accedi</a>
+                </p>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

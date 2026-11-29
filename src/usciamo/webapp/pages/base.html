@@ -1,0 +1,90 @@
+<!-- webapp/pages/base.html -->
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>usciamo?</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <meta name="theme-color" content="#fff6f8">
+    {% if tailwind_dev %}
+    <!-- DEV: Tailwind CDN (run `npm run watch:css` instead to use the link below).
+         Keep this config in sync with tailwind.config.js. -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bg: "#fff6f8", surface: "#ffffff", ink: "#3d2335", muted: "#7a5a6c",
+                        line: "#f6d3de", primary: "#c2185b", blush: "#f9a8c7", accent: "#e8457e",
+                        lavender: "#ece6fd", peach: "#ffe8d6", mint: "#d5f5e3"
+                    },
+                    fontFamily: {
+                        sans: ["ui-rounded", "Nunito", "system-ui", "-apple-system", "sans-serif"],
+                    },
+                },
+            },
+        };
+    </script>
+    {% else %}
+    <!-- PRODUCTION: pre-built CSS from Docker (see Dockerfile stage 0). No external assets. -->
+    <link rel="stylesheet" href="/static/tailwind.css?v={{ css_version }}">
+    {% endif %}
+    <style>
+        /* Height of the mobile tab bar. */
+        :root { --tabbar-h: calc(4.25rem + env(safe-area-inset-bottom)); }
+    </style>
+</head>
+<body class="bg-bg text-ink min-h-screen font-sans antialiased{% if user %} pb-[var(--tabbar-h)] md:pb-0{% endif %}">
+{% import "_ui.html" as ui %}
+
+{% if user %}
+    {% set p = request.url.path %}
+    {% set tab = 'inviti' if p == '/' else
+                 'impostazioni' if p.startswith('/settings') else '' %}
+{% endif %}
+<header id="app-header" class="sticky top-0 z-50 bg-bg border-b border-line"
+        style="padding-top: env(safe-area-inset-top);">
+    {% if user %}
+    <nav class="hidden md:flex px-6 py-3 items-center justify-between border-b border-line">
+        <a href="/">{{ ui.logo() }}</a>
+        <div class="flex items-center gap-5">
+            <a href="/" class="text-sm font-semibold transition-colors {{ 'text-primary' if tab == 'inviti' else 'text-muted hover:text-ink' }}">Inviti</a>
+            <a href="/settings" class="text-sm font-semibold transition-colors {{ 'text-primary' if tab == 'impostazioni' else 'text-muted hover:text-ink' }}">Impostazioni</a>
+        </div>
+    </nav>
+    {% endif %}
+
+    {% if self.header() | trim %}
+    <div class="max-w-3xl mx-auto px-6 py-4">
+        {% block header %}{% endblock %}
+    </div>
+    {% endif %}
+</header>
+
+{% if user %}
+    <nav id="tabbar" class="md:hidden fixed inset-x-0 bottom-0 z-50 grid grid-cols-2 items-center bg-surface border-t border-line px-2"
+         style="height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom);">
+        <a href="/" class="flex flex-col items-center gap-1 py-1 transition-colors {{ 'text-primary' if tab == 'inviti' else 'text-muted' }}">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>
+            </svg>
+            <span class="text-[11px] font-bold">Inviti</span>
+        </a>
+        <a href="/settings" class="flex flex-col items-center gap-1 py-1 transition-colors {{ 'text-primary' if tab == 'impostazioni' else 'text-muted' }}">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 6h9"/><path d="M5 6h1.5"/><circle cx="8.25" cy="6" r="1.75"/>
+                <path d="M14 12h5"/><path d="M5 12h4.5"/><circle cx="12.25" cy="12" r="1.75"/>
+                <path d="M10 18h9"/><path d="M5 18h1.5"/><circle cx="8.25" cy="18" r="1.75"/>
+            </svg>
+            <span class="text-[11px] font-bold">Impostazioni</span>
+        </a>
+    </nav>
+{% endif %}
+
+<main class="pb-12">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

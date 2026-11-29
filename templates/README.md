@@ -1,0 +1,170 @@
+# Invite templates
+
+Every folder here is one invite template: the page the recipient opens from the
+link, with its look, its jokes and its flow. Templates are self-contained static
+bundles, isolated from each other and from the app, so anyone can add one
+without touching the app's code.
+
+> **Status: draft.** The manifest format and the file rules below are enforced
+> today (`usciamo-admin templates validate`). The runtime contract (sandbox,
+> SDK, data shapes) is the agreed design but is not implemented yet: the
+> starter cannot run until the landing engine ships. Expect small changes until
+> `schema = 1` is declared stable.
+
+## Layout
+
+```
+templates/
+  README.md            this file
+  _starter/            the template to copy; folders starting with "_" are never offered to creators
+  bigliettino/         one folder per template, named after its slug
+    template.toml      the manifest
+    index.html         the entry page
+    style.css          everything else is up to you: CSS, JS, images, fonts
+    main.js
+    fonts/...
+```
+
+Start a new one from the starter, then validate it:
+
+```bash
+uv run usciamo-admin templates new my-template
+uv run usciamo-admin templates validate templates/my-template
+uv run usciamo-admin templates list
+```
+
+Private templates that should never enter the repo can live in any folder
+listed in `EXTRA_TEMPLATES_DIRS` (separated by `:`): they work on that instance
+only. A private template cannot take the slug of one in this folder.
+
+## The manifest: `template.toml`
+
+```toml
+schema = 1                      # contract version the template targets
+slug = "bigliettino"            # must equal the folder name (minus a leading "_")
+name = "Bigliettino"            # shown to creators in the picker, max 40 chars
+description = "Il biglietto delle medie: sì, no, forse."
+tone = "scherzoso"              # scherzoso | dolce | formale
+version = "1.0.0"               # MAJOR.MINOR.PATCH, bump it on every change
+license = "MIT"                 # an open license compatible with the repo's MIT
+authors = ["your name or handle"]
+
+[features]
+answers = ["yes", "no"]         # answers the template can send: yes and no always, maybe optional
+no_gag_limit = 5                # dodges before the No gives in, 0 = no gag (max 10)
+
+[[credits]]                     # one entry per third-party asset you bundle
+name = "Caveat"
+license = "OFL-1.1"
+source = "https://fonts.google.com/specimen/Caveat"
+```
+
+## File rules (checked by the validator)
+
+- `index.html` exists; every file is one of: html, css, js, json, svg, png, jpg,
+  jpeg, webp, gif, woff2, woff, ttf, otf, toml, md, txt. No dotfiles, no symlinks.
+- At most 1 MB per file and 3 MB per template.
+- No absolute URLs in html, css, js, json or svg (XML namespaces excepted):
+  bundle every font and image. URLs for credits go in the manifest, not in code.
+
+## Runtime contract (draft)
+
+### Isolation
+
+The link the recipient opens (`/i/<token>`) is a page of the app, not of the
+template. It renders the link preview, then loads the template's `index.html` in
+an iframe with `sandbox="allow-scripts"`. The template therefore runs with an
+opaque origin: no cookies, no localStorage, no access to the page around it, no
+popups, no navigation of the top window. A Content-Security-Policy lets it load
+only its own files and blocks every network request. Keep state in memory.
+
+The only way in or out is the SDK, which talks to the host page through
+`postMessage`. The host validates what the template sends before storing it.
+
+### The SDK
+
+```html
+<script src="/sdk/v1/usciamo.js"></script>
+```
+
+```js
+const invite = await usciamo.ready();   // the invite data, see below
+usciamo.track("no_attempt");            // count one dodge of the No button
+await usciamo.answer({ ... });          // send the answer, see below
+```
+
+Opened outside the app (straight from disk or a static server), the SDK runs in
+dev mode: `ready()` resolves with `sample.json` from the template folder if
+there is one, or with built-in sample data, and `answer()` logs to the console.
+
+### Invite data
+
+```json
+{
+  "recipient": "Giulia",
+  "sender": "Ale",
+  "message": "Ho una domanda per te.",
+  "slots": [
+    {"id": "s1", "date": "2026-12-04", "time": "20:30", "label": "cena"},
+    {"id": "s2", "date": "2026-12-05", "time": null, "label": "aperitivo"}
+  ],
+  "options": [
+    {"id": "o1", "kind": "place", "title": "Aperitivo in Piazza del Campo",
+     "note": "il bar con i tavolini al sole", "address": "Piazza del Campo, Siena"},
+    {"id": "o2", "kind": "activity", "title": "Gelato e passeggiata", "note": null, "address": null}
+  ],
+  "allow_custom_slot": true,
+  "allow_custom_option": true,
+  "no_gag": {"enabled": true, "limit": 5},
+  "locale": "it-IT",
+  "previous_answer": null
+}
+```
+
+`no_gag.limit` is the template's own `no_gag_limit`; `no_gag.enabled` is false
+when that limit is 0 or the creator turned the gag off for a sincere ask.
+`message`, `note`, `address`, `time` and `label` may be empty or null. `slots`
+and `options` may be empty lists. `previous_answer` holds the stored answer
+when the recipient comes back, so the template can offer to change it.
+
+### Answer
+
+```json
+{
+  "answer": "yes",
+  "slot_id": "s1",
+  "custom_slot": null,
+  "option_id": "o2",
+  "custom_option": null,
+  "note": "ok, ma offri tu",
+  "no_attempts": 4
+}
+```
+
+`answer` is one of the template's declared `answers`. A yes picks a slot (or a
+custom one, when allowed) and an option (or a custom one) whenever the invite
+has any. `custom_*` take at most 200 characters, `note` at most 500.
+
+## Content rules
+
+- **A real No.** Whatever the gag, the recipient must be able to say no. With
+  `no_gag.enabled`, the gag ends after `no_gag.limit` attempts and the No works;
+  with it disabled, the No works at once. The limit belongs to the template:
+  pick it to match the jokes you wrote, one per dodge. Report every dodge with
+  `usciamo.track("no_attempt")` and send the total in `no_attempts`.
+- **Nothing hardcoded about people.** Names, dates and places come from the
+  invite data. Insert them as text (`textContent`), never as HTML.
+- **Phones first.** It must work from 320 px wide, with touch, mouse and keyboard.
+- **Accessible.** Real `<button>`s and `<label>`s, visible focus, text contrast
+  of at least 4.5:1, and `prefers-reduced-motion` respected.
+- **Italian copy** for now; the invite's `locale` is there for later.
+- **Only what you may share.** Your code is published under the template's
+  license; every bundled font or image needs a license that allows it, credited
+  in the manifest. No GIFs from Tenor or Giphy, no commercial music, no
+  characters or artwork you do not own.
+
+## Contributing a template
+
+Open a pull request that adds one folder. The validator runs on it, then a human
+reviews the code: templates are sandboxed, but a review is still the gate for
+what the public instance offers. Templates are never uploaded at runtime.

@@ -1,0 +1,89 @@
+services:
+  web:
+    build: .
+    image: usciamo
+    init: true
+    command: ["usciamo-web"]
+    env_file: .env
+    environment:
+      - UVICORN_HOST=0.0.0.0
+      - UVICORN_RELOAD=false
+      - DATABASE_URL=sqlite:////app/data/usciamo.db
+      - TZ=Europe/Rome
+    ports:
+      # Loopback-only debug access; 8000 and 8001 are lesgoski and poghiamo on this host.
+      - "127.0.0.1:8002:8000"
+    volumes:
+      - db-data:/app/data
+    networks:
+      - default
+      - edge
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge
+      # APP_DOMAIN comes from .env (compose reads it for interpolation).
+      - traefik.http.routers.usciamo.rule=Host(`${APP_DOMAIN:?set APP_DOMAIN in .env}`)
+      # Explicit priorities: they beat an edge placeholder's implicit
+      # rule-length priority at cutover, and keep the auth router above the base one.
+      - traefik.http.routers.usciamo.priority=100
+      - traefik.http.routers.usciamo.entrypoints=websecure
+      - traefik.http.routers.usciamo.tls.certresolver=letsencrypt
+      - traefik.http.routers.usciamo.middlewares=usciamo-headers,usciamo-body
+      - traefik.http.routers.usciamo.service=usciamo
+      # The auth endpoints carry a rate limit on top; the higher priority wins on
+      # those paths. tls=true without resolver: serves the certificate the router
+      # above already obtained.
+      - traefik.http.routers.usciamo-auth.rule=Host(`${APP_DOMAIN}`) && (Path(`/login`) || Path(`/signup`) || Path(`/reset`) || Path(`/account/password`))
+      - traefik.http.routers.usciamo-auth.priority=200
+      - traefik.http.routers.usciamo-auth.entrypoints=websecure
+      - traefik.http.routers.usciamo-auth.tls=true
+      - traefik.http.routers.usciamo-auth.middlewares=usciamo-headers,usciamo-body,usciamo-auth-rl
+      - traefik.http.routers.usciamo-auth.service=usciamo
+      - traefik.http.services.usciamo.loadbalancer.server.port=8000
+      - traefik.http.middlewares.usciamo-headers.headers.customFrameOptionsValue=SAMEORIGIN
+      - traefik.http.middlewares.usciamo-headers.headers.contentTypeNosniff=true
+      # Cap request bodies at 1 MiB.
+      - traefik.http.middlewares.usciamo-body.buffering.maxRequestBodyBytes=1048576
+      # 10 requests/minute per client IP, burst 5, on the auth endpoints.
+      - traefik.http.middlewares.usciamo-auth-rl.rateLimit.average=10
+      - traefik.http.middlewares.usciamo-auth-rl.rateLimit.period=1m
+      - traefik.http.middlewares.usciamo-auth-rl.rateLimit.burst=5
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  scheduler:
+    # Same image as web (built once there); init:true makes SIGTERM reach the
+    # schedule loop instead of waiting out docker's 10 s grace then SIGKILL.
+    image: usciamo
+    init: true
+    command: ["usciamo-scheduler"]
+    env_file: .env
+    environment:
+      - DATABASE_URL=sqlite:////app/data/usciamo.db
+      - BACKUP_DIR=/app/backups
+      - TZ=Europe/Rome
+    volumes:
+      - db-data:/app/data
+      # Named volume (not a bind mount): it inherits the image dir's appuser
+      # ownership, so the non-root container can write without host chown games.
+      - backup-data:/app/backups
+    depends_on:
+      - web
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  db-data:
+  backup-data:
+
+networks:
+  edge:
+    external: true

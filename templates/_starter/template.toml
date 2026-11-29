@@ -1,0 +1,14 @@
+# The starter: the smallest complete template. `usciamo-admin templates new <slug>`
+# copies this folder and rewrites slug and name; change the rest by hand.
+schema = 1
+slug = "starter"
+name = "Starter"
+description = "Il punto di partenza per un nuovo template: una card, un sì, un no, una scelta."
+tone = "dolce"
+version = "0.1.0"
+license = "MIT"
+authors = ["usciamo"]
+
+[features]
+answers = ["yes", "no"]
+no_gag_limit = 4    # main.js has a line of copy for each dodge

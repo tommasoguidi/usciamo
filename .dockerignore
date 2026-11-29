@@ -1,0 +1,16 @@
+.git/
+.venv/
+.env
+.claude/
+CLAUDE.md
+.pytest_cache/
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+backups/
+node_modules/
+tests/
+scripts/
+src/usciamo/webapp/static/tailwind.css

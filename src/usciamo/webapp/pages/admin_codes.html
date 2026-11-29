@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block header %}
+{% import "_ui.html" as ui %}
+{{ ui.back_header("Codici di registrazione") }}
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+<div class="max-w-3xl mx-auto px-5 pt-5 pb-8 space-y-6">
+
+    <div class="space-y-3">
+        <p class="px-1 text-sm text-muted">Ogni codice vale per una persona e scade dopo 7 giorni. Copia il codice o condividi il link.</p>
+        <form action="/admin/codes/generate" method="POST">
+            <button type="submit" class="{{ ui.btn_primary }}">Genera nuovo codice</button>
+        </form>
+    </div>
+
+    <section class="space-y-2">
+        <h2 class="px-1 text-xs font-bold uppercase tracking-wider text-muted">Ultimi 7 giorni</h2>
+        {% if codes %}
+        <ul class="{{ ui.card }} overflow-hidden divide-y divide-line">
+            {% for c in codes %}
+            {% if c.used_by %}
+            <li class="min-h-[52px] px-4 flex items-center justify-between gap-3">
+                <code class="text-muted">{{ c.code }}</code>
+                <span class="text-xs font-bold text-emerald-800">usato</span>
+            </li>
+            {% else %}
+            {% set url = webapp_url ~ "/signup?code=" ~ c.code %}
+            <li class="px-4 pt-3.5 pb-1">
+                <code class="text-ink font-semibold">{{ c.code }}</code>
+                <div class="text-xs text-muted break-all mt-1">{{ url }}</div>
+                <div class="flex items-center -ml-2.5">
+                    <button type="button" data-text="{{ c.code }}" onclick="copyText(this.dataset.text, this)"
+                            class="min-h-[44px] px-2.5 text-sm font-semibold text-ink hover:text-primary transition-colors">Copia</button>
+                    <button type="button" data-url="{{ url }}" onclick="shareLink(this.dataset.url, 'Ecco il tuo codice per usciamo', this)"
+                            class="min-h-[44px] px-2.5 text-sm font-semibold text-ink hover:text-primary transition-colors">Condividi</button>
+                    <form action="/admin/codes/{{ c.id }}/revoke" method="POST" class="ml-auto">
+                        <button type="submit" data-confirm="Revocare il codice {{ c.code }}? Il link smette di funzionare."
+                                data-confirm-label="Revoca" data-confirm-danger
+                                class="min-h-[44px] px-2.5 text-sm font-semibold text-red-700 hover:text-red-800 transition-colors">Revoca</button>
+                    </form>
+                </div>
+            </li>
+            {% endif %}
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="px-1 text-sm text-muted">Nessun codice negli ultimi 7 giorni.</p>
+        {% endif %}
+    </section>
+</div>
+{% include "_share.html" %}
+{% include "_confirm.html" %}
+{% endblock %}
