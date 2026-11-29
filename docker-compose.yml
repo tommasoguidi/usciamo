@@ -39,6 +39,17 @@ services:
       - traefik.http.routers.usciamo-auth.tls=true
       - traefik.http.routers.usciamo-auth.middlewares=usciamo-headers,usciamo-body,usciamo-auth-rl
       - traefik.http.routers.usciamo-auth.service=usciamo
+      # The recipient's side. An address under /i/ carries the invite's token, so
+      # next to a client IP it would say who opened which invite: this router
+      # keeps those requests out of the edge's access log. It also caps how fast
+      # one address can call it (a whole visit is a dozen requests).
+      - traefik.http.routers.usciamo-invite.rule=Host(`${APP_DOMAIN}`) && PathPrefix(`/i/`)
+      - traefik.http.routers.usciamo-invite.priority=200
+      - traefik.http.routers.usciamo-invite.entrypoints=websecure
+      - traefik.http.routers.usciamo-invite.tls=true
+      - traefik.http.routers.usciamo-invite.middlewares=usciamo-headers,usciamo-body,usciamo-invite-rl
+      - traefik.http.routers.usciamo-invite.service=usciamo
+      - traefik.http.routers.usciamo-invite.observability.accesslogs=false
       - traefik.http.services.usciamo.loadbalancer.server.port=8000
       - traefik.http.middlewares.usciamo-headers.headers.customFrameOptionsValue=SAMEORIGIN
       - traefik.http.middlewares.usciamo-headers.headers.contentTypeNosniff=true
@@ -48,6 +59,10 @@ services:
       - traefik.http.middlewares.usciamo-auth-rl.rateLimit.average=10
       - traefik.http.middlewares.usciamo-auth-rl.rateLimit.period=1m
       - traefik.http.middlewares.usciamo-auth-rl.rateLimit.burst=5
+      # 60 requests/minute per client IP, burst 30, on the invite endpoints.
+      - traefik.http.middlewares.usciamo-invite-rl.rateLimit.average=60
+      - traefik.http.middlewares.usciamo-invite-rl.rateLimit.period=1m
+      - traefik.http.middlewares.usciamo-invite-rl.rateLimit.burst=30
     restart: unless-stopped
     logging:
       driver: json-file

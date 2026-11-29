@@ -3,18 +3,21 @@
 `/i/<token>` is a bare shell, with nothing a link preview could show, whose one
 script hands the browser over to the template's own static document under
 `/t/<slug>/<rev>/`, carrying the token in the URL fragment. From there the SDK
-asks `/i/<token>/data` for the invite. Template files are served as they are,
-under a Content-Security-Policy that lets them load only their own bundle.
+asks `/i/<token>/data` for the invite, and posts back what happens: the page
+was seen, the No was dodged, the answer. Template files are served as they
+are, under a Content-Security-Policy that lets them load only their own bundle.
 
-A published invite answers to anyone who has the link. A draft answers to its
-owner only, which is how the wizard previews it. The owner's session always
-gets "preview" as its mode.
+A published invite answers to anyone who has the link: the token in the address
+is the only credential. A draft answers to its owner only, which is how the
+wizard previews it. The owner's session always gets "preview" as its mode, and
+whatever it posts is checked and then dropped.
 """
 
 from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import logging
 import re
 from html import escape
@@ -29,6 +32,7 @@ from usciamo.database.models import Invite, User
 from usciamo.landing import catalog, contract
 from usciamo.landing.registry import ENTRY
 from usciamo.services import invites
+from usciamo.services.invites import InviteError
 from usciamo.webapp.auth import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -194,6 +198,119 @@ def invite_data(
     return JSONResponse(
         {"mode": mode, "invite": contract.invite_data(invite, template)}, headers=PRIVATE_HEADERS
     )
+
+
+# --- WHAT THE PAGE REPORTS ---
+
+# An answer is a few short texts: anything bigger is not one.
+MAX_BODY_BYTES = 8 * 1024
+
+
+def _error(code: str, status_code: int) -> JSONResponse:
+    return JSONResponse({"error": code}, status_code=status_code, headers=PRIVATE_HEADERS)
+
+
+def _done() -> Response:
+    return Response(status_code=204, headers=PRIVATE_HEADERS)
+
+
+async def json_body(request: Request) -> object:
+    """The request's JSON, whatever content type it claims, or the response
+    that refuses it. Read here because the routes are not async."""
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_BODY_BYTES:
+            return _error("too_large", 413)
+    try:
+        return json.loads(body)
+    except ValueError:
+        return _error("shape", 422)
+
+
+def _target(db: Session, token: str, user: User | None):
+    """The invite a report is about, its template, and whether to record it:
+    (invite, template, record), or the response that refuses the report.
+    Reports from the owner's session are never recorded."""
+    found = _viewable(db, token, user)
+    if found is None:
+        return _error("not_found", 404)
+    invite, mode = found
+    template = catalog.resolve(invite.template_slug)
+    if template is None:
+        return _error("template", 503)
+    return invite, template, mode == "live"
+
+
+@router.post("/i/{token}/seen")
+def report_seen(
+    token: str, db: Session = Depends(get_db), user: User | None = Depends(get_current_user)
+):
+    """Sent by the SDK once the template has drawn the invite: the only thing
+    that marks it seen."""
+    target = _target(db, token, user)
+    if isinstance(target, Response):
+        return target
+    invite, _template, record = target
+    if record:
+        invites.mark_seen(invite)
+        db.commit()
+    return _done()
+
+
+@router.post("/i/{token}/dodge")
+def report_dodge(
+    token: str,
+    body: object = Depends(json_body),
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user),
+):
+    """The page's running count of dodged Nos: {"count": 3}."""
+    target = _target(db, token, user)
+    if isinstance(target, Response):
+        return target
+    if isinstance(body, Response):
+        return body
+    invite, template, record = target
+    if not isinstance(body, dict):
+        return _error("shape", 422)
+    try:
+        invites.set_dodges(invite, template, body.get("count"))
+    except InviteError as e:
+        db.rollback()
+        return _error(e.code, 422)
+    if record:
+        invites.mark_seen(invite)
+        db.commit()
+    else:
+        db.rollback()
+    return _done()
+
+
+@router.post("/i/{token}/answer")
+def report_answer(
+    token: str,
+    body: object = Depends(json_body),
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user),
+):
+    target = _target(db, token, user)
+    if isinstance(target, Response):
+        return target
+    if isinstance(body, Response):
+        return body
+    invite, template, record = target
+    try:
+        if record:
+            invites.record_answer(invite, template, body)
+            db.commit()
+        else:
+            # A preview still learns whether its answer would have been accepted.
+            invites.check_answer(invite, template, body)
+    except InviteError as e:
+        db.rollback()
+        return _error(e.code, 422)
+    return _done()
 
 
 # --- TEMPLATE FILES AND THE SDK ---

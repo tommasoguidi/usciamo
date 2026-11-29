@@ -18,6 +18,7 @@
   let loading = null;
   let mode = null;
   let dodges = 0;
+  let sending = Promise.resolve();
 
   function failure(code, status) {
     const error = new Error("usciamo: " + code);
@@ -52,11 +53,59 @@
     return response.status === 204 ? null : response.json();
   }
 
+  // Runs once the page is actually on screen: two frames after now, and not
+  // while the tab is hidden (animation frames do not fire there).
+  function onceShown(run) {
+    if (document.visibilityState === "visible") {
+      requestAnimationFrame(() => requestAnimationFrame(run));
+      return;
+    }
+    document.addEventListener("visibilitychange", function wait() {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", wait);
+      onceShown(run);
+    });
+  }
+
+  // Tells the server the invite was opened. Only this marks an invite "seen":
+  // fetching the link does not. A few retries, since phones drop connections.
+  function reportSeen(attempt) {
+    call("POST", "/seen").catch((error) => {
+      if (error.code === "network" && attempt < 3) {
+        setTimeout(() => reportSeen(attempt + 1), 1000 * 2 ** attempt);
+      }
+    });
+  }
+
+  // Outside live mode, say so on the page: what happens here is not recorded.
+  function showModePill(text) {
+    const pill = document.createElement("div");
+    pill.textContent = text;
+    pill.setAttribute("role", "status");
+    Object.assign(pill.style, {
+      position: "fixed",
+      left: "50%",
+      bottom: "12px",
+      transform: "translateX(-50%)",
+      zIndex: "2147483647",
+      padding: "6px 14px",
+      borderRadius: "999px",
+      background: "rgba(61, 35, 53, 0.92)",
+      color: "#ffffff",
+      font: "600 13px/1.3 system-ui, sans-serif",
+      whiteSpace: "nowrap",
+      pointerEvents: "none",
+    });
+    document.body.append(pill);
+  }
+
   // The invite data. Safe to call more than once: the request is made once.
   function ready() {
     if (!loading) {
       loading = call("GET", "/data").then((data) => {
         mode = data.mode;
+        if (mode === "live") onceShown(() => reportSeen(0));
+        else if (mode === "preview") showModePill("Anteprima: non viene registrato nulla");
         return data.invite;
       });
     }
@@ -70,9 +119,13 @@
     if (mode === "live") call("POST", "/dodge", { count: dodges }).catch(() => {});
   }
 
-  // Sends the answer; rejects with an Error whose .code says why.
+  // Sends the answer; rejects with an Error whose .code says why. In preview
+  // the server checks it and stores nothing. Answers go one at a time, so a
+  // double tap cannot land them out of order.
   function answer(payload) {
-    return call("POST", "/answer", payload).then(() => undefined);
+    const sent = sending.then(() => call("POST", "/answer", payload));
+    sending = sent.catch(() => {});
+    return sent.then(() => undefined);
   }
 
   window.usciamo = { ready, track, answer };

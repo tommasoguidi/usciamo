@@ -160,9 +160,30 @@ to 40 characters, `message` 300, a slot's `label` 30, an option's `title` 80,
 }
 ```
 
-`answer` is one of the template's declared `answers`. A yes picks a slot (or a
-custom one, when allowed) and an option (or a custom one) whenever the invite
-has any. `custom_*` take at most 200 characters, `note` at most 500.
+`answer` is one of the template's declared `answers`. `slot_id` and `option_id`
+are ids from the invite data; `custom_slot` and `custom_option` are the
+recipient's own proposals (at most 200 characters), accepted only when
+`allow_custom_slot` and `allow_custom_option` say so. Never send both an id and
+a proposal for the same question. `note` takes at most 500 characters. Every
+key but `answer` may be left out.
+
+What a yes must carry, for the date and for the place alike:
+
+| The invite lists choices | Proposals allowed | A yes sends |
+| --- | --- | --- |
+| yes | no | one of the listed ids |
+| yes | yes | a listed id, or a proposal |
+| no | yes | nothing, or a proposal |
+| no | no | nothing |
+
+A maybe may pick or propose, under the same checks, but need not. A no carries
+only the note: whatever was picked before it is dropped.
+
+`usciamo.answer()` rejects with an `Error` whose `code` says why: `slot` or
+`option` (that part of the answer breaks the table above), `answer`, `too_long`,
+`no_attempts`, `shape` (not the object above), `not_found` (the invite is
+gone) or `network` (the request did not get through: let the recipient try
+again). The recipient can answer again later: the new answer replaces the old.
 
 ## Content rules
 

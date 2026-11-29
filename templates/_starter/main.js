@@ -96,11 +96,18 @@ function picked(name) {
 }
 
 async function send(payload) {
+  // One answer at a time: the buttons wait for the server.
+  const buttons = document.querySelectorAll("button");
+  for (const button of buttons) button.disabled = true;
   try {
     await usciamo.answer({ ...payload, no_attempts: noAttempts });
     show(payload.answer === "no" ? "declined" : "done");
   } catch {
-    $("#pick-error").textContent = "Non è partita, riprova tra un attimo.";
+    const message = "Non è partita, riprova tra un attimo.";
+    $("#pick-error").textContent = message;
+    $("#ask-error").textContent = message;
+  } finally {
+    for (const button of buttons) button.disabled = false;
   }
 }
 
@@ -123,8 +130,10 @@ function onSubmit(event) {
   event.preventDefault();
   const slot = picked("slot");
   const option = picked("option");
-  const needSlot = !$("#slots").hidden && !slot.id && !slot.custom;
-  const needOption = !$("#options").hidden && !option.id && !option.custom;
+  // A yes takes one of the listed choices, or a proposal. When the invite
+  // lists none, proposing is welcome but not required.
+  const needSlot = invite.slots.length > 0 && !slot.id && !slot.custom;
+  const needOption = invite.options.length > 0 && !option.id && !option.custom;
   if (needSlot || needOption) {
     $("#pick-error").textContent = "Scegli un quando e un cosa.";
     return;

@@ -33,6 +33,13 @@ OPTION_ADDRESS_MAX = 120
 GENDERS = ("f", "m")
 OPTION_KINDS = ("place", "activity")
 
+# What a recipient may write in an answer (templates/README.md, "Answer").
+CUSTOM_MAX = 200
+ANSWER_NOTE_MAX = 500
+ANSWER_KEYS = frozenset(
+    {"answer", "slot_id", "custom_slot", "option_id", "custom_option", "note", "no_attempts"}
+)
+
 # The ways a creator can look at their invites. Each maps to the statuses it
 # shows; archived invites appear in their own view only.
 VIEWS = {
@@ -65,6 +72,19 @@ class OptionInput:
     title: str
     note: str | None = None
     address: str | None = None
+
+
+@dataclass(frozen=True)
+class AnswerInput:
+    """An answer that passed `check_answer`, with ids resolved to rows."""
+
+    answer: str
+    slot_id: int | None = None
+    custom_slot: str | None = None
+    option_id: int | None = None
+    custom_option: str | None = None
+    note: str | None = None
+    no_attempts: int | None = None
 
 
 def _text(value: str | None, max_len: int) -> str | None:
@@ -280,3 +300,96 @@ def delete_all_of(db: Session, owner_id: int) -> int:
     """Remove every invite of a creator, with slots, options and answers (the
     database cascades). Part of deleting an account."""
     return db.query(Invite).filter(Invite.owner_id == owner_id).delete()
+
+
+# --- The recipient's side: seen, dodges, the answer ---
+
+
+def mark_seen(invite: Invite) -> None:
+    """Record the first time the invite was opened; later opens change nothing."""
+    if invite.first_opened_at is None:
+        invite.first_opened_at = now_utc_naive()
+
+
+def set_dodges(invite: Invite, template: TemplateInfo, count: object) -> None:
+    """Take the page's running count of dodged Nos. The stored number only
+    grows (a page reloaded starts again from zero) and never passes what the
+    template's gag allows, whatever the page claims."""
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise InviteError("no_attempts")
+    limit = template.no_gag_limit if invite.gag_enabled else 0
+    invite.no_attempts = max(invite.no_attempts, min(count, limit))
+
+
+def _pick(payload: dict, axis: str, prefix: str, listed: list, allow_custom: bool, required: bool):
+    """One axis of an answer (when, or where): the id of a listed choice, or a
+    text of the recipient's own, or nothing. `axis` is also the error's code."""
+    raw_id = payload.get(f"{axis}_id")
+    custom = _text(payload.get(f"custom_{axis}"), CUSTOM_MAX)
+    if raw_id is not None and custom is not None:
+        raise InviteError(axis)
+    if custom is not None and not allow_custom:
+        raise InviteError(axis)
+    picked = None
+    if raw_id is not None:
+        # Ids reach templates as "s12" and "o7" (landing/contract.py).
+        ids = {f"{prefix}{row.id}": row.id for row in listed}
+        if raw_id not in ids:
+            raise InviteError(axis)
+        picked = ids[raw_id]
+    # With choices listed, a yes takes one of them (or proposes, when allowed).
+    # With none listed there is nothing to require.
+    if required and listed and picked is None and custom is None:
+        raise InviteError(axis)
+    return picked, custom
+
+
+def check_answer(invite: Invite, template: TemplateInfo, payload: object) -> AnswerInput:
+    """Hold what a template sent against the invite and the template. Nothing
+    is stored: the same check serves the owner's preview and the dev server."""
+    if not isinstance(payload, dict) or not payload.keys() <= ANSWER_KEYS:
+        raise InviteError("shape")
+    # Types first, for every field: a malformed answer is "shape" whichever
+    # rule it would also break.
+    for key in ("slot_id", "custom_slot", "option_id", "custom_option", "note"):
+        if payload.get(key) is not None and not isinstance(payload[key], str):
+            raise InviteError("shape")
+    answer = payload.get("answer")
+    if not isinstance(answer, str) or answer not in template.answers:
+        raise InviteError("answer")
+    note = _text(payload.get("note"), ANSWER_NOTE_MAX)
+    no_attempts = payload.get("no_attempts")
+    if no_attempts is not None and (
+        isinstance(no_attempts, bool) or not isinstance(no_attempts, int) or no_attempts < 0
+    ):
+        raise InviteError("no_attempts")
+    if answer == "no":
+        # Whatever the page had picked before the No, a no carries no date or place.
+        return AnswerInput("no", note=note, no_attempts=no_attempts)
+    required = answer == "yes"
+    slot_id, custom_slot = _pick(
+        payload, "slot", "s", invite.slots, invite.allow_custom_slot, required
+    )
+    option_id, custom_option = _pick(
+        payload, "option", "o", invite.options, invite.allow_custom_option, required
+    )
+    return AnswerInput(answer, slot_id, custom_slot, option_id, custom_option, note, no_attempts)
+
+
+def record_answer(invite: Invite, template: TemplateInfo, payload: object) -> AnswerInput:
+    """Store the recipient's answer: one per invite, a new one overwrites it."""
+    checked = check_answer(invite, template, payload)
+    response = invite.response or InviteResponse()
+    response.answer = checked.answer
+    response.slot_id = checked.slot_id
+    response.custom_slot = checked.custom_slot
+    response.option_id = checked.option_id
+    response.custom_option = checked.custom_option
+    response.note = checked.note
+    invite.response = response
+    if checked.no_attempts is not None:
+        set_dodges(invite, template, checked.no_attempts)
+    # An answer is proof enough that the invite was opened, should the page's
+    # own notice have been lost.
+    mark_seen(invite)
+    return checked

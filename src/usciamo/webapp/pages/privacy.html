@@ -5,10 +5,11 @@
 {% endblock %}
 
 {% block content %}
-{# Describes what the app keeps. It already covers the recipient's side (first
-   opening, answer, dodges), whose columns exist; recheck that section when the
-   landing ships (phase 2). Extend it in the same change that adds anything
-   else: the song preview played from Apple, push subscriptions. #}
+{# Describes what the app keeps, the recipient's side included (first opening,
+   answer, dodges). The claim about the technical log rests on the /i/ router
+   in docker-compose.yml and on the redaction in webapp/app.py. Extend the page
+   in the same change that adds anything else: the song preview played from
+   Apple, push subscriptions. #}
 <div class="max-w-3xl mx-auto px-6 pt-6">
 
     <div class="space-y-6 text-sm leading-relaxed">
@@ -66,8 +67,9 @@
             <p>
                 Come ogni server web, il nostro tiene un registro tecnico delle richieste:
                 indirizzo IP, data e ora, pagina richiesta e tipo di browser. Serve solo a
-                capire guasti e abusi, non viene collegato agli inviti e si sovrascrive da solo
-                quando raggiunge una dimensione massima.
+                capire guasti e abusi e si sovrascrive da solo quando raggiunge una dimensione
+                massima. Le richieste che riguardano un invito non vi compaiono con il suo
+                indirizzo: da quel registro non si può risalire a chi ha aperto quale invito.
             </p>
         </div>
 
