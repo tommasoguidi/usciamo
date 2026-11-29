@@ -396,7 +396,7 @@ def invite_page(
         return _to(invite, "review")
     return _page(
         request, "invite_detail.html", user, invite=invite, link=invite_link(invite),
-        template=catalog.get(invite.template_slug),
+        template=catalog.resolve(invite.template_slug),
     )
 
 

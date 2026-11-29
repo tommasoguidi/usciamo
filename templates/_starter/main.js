@@ -21,6 +21,7 @@ function show(id) {
   for (const screen of document.querySelectorAll("[data-screen]")) {
     screen.hidden = screen.id !== id;
   }
+  $("main").hidden = false;
   // Focus the new heading, so keyboard and screen reader users follow along.
   document.querySelector(`#${id} [tabindex="-1"]`)?.focus();
 }
@@ -140,7 +141,13 @@ function onSubmit(event) {
 }
 
 async function main() {
-  invite = await usciamo.ready();
+  try {
+    invite = await usciamo.ready();
+  } catch {
+    // No invite behind this address, or no connection: say so, not an empty card.
+    show("unavailable");
+    return;
+  }
   fillText("[data-recipient]", invite.recipient);
   fillText("[data-sender]", invite.sender);
   $("#message").textContent = invite.message || "";
@@ -148,6 +155,12 @@ async function main() {
   $("#yes").addEventListener("click", () => show("pick"));
   $("#no").addEventListener("click", onNo);
   $("#pick-form").addEventListener("submit", onSubmit);
+  for (const button of document.querySelectorAll("[data-change]")) {
+    button.addEventListener("click", () => show("ask"));
+  }
+  // Someone coming back finds the answer they gave, and can change it.
+  const previous = invite.previous_answer;
+  show(previous ? (previous.answer === "no" ? "declined" : "done") : "ask");
 }
 
 main();

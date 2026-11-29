@@ -47,6 +47,9 @@ def invite_data(invite: Invite, template: TemplateInfo) -> dict:
             "limit": template.no_gag_limit,
         },
         "locale": LOCALE,
+        # The song arrives with its search (PLAN, phase 4); the key is already
+        # part of the contract.
+        "song": None,
         "previous_answer": None
         if response is None
         else {

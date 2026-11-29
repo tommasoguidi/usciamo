@@ -4,13 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Un invito per te</title>
+<!-- No icon of its own: this keeps the browser from asking the server for one. -->
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <!-- The SDK is the template's only channel to the app (see templates/README.md). -->
 <script src="/sdk/v1/usciamo.js"></script>
 <script src="main.js" defer></script>
 </head>
 <body>
-<main class="card">
+<!-- Hidden until main.js knows what to show: the question, a stored answer, or
+     that there is no invite behind this address. -->
+<main class="card" hidden>
 
   <section id="ask" data-screen>
     <p class="hello">Ciao <span data-recipient></span>,</p>
@@ -41,11 +45,18 @@
   <section id="done" data-screen hidden>
     <h2 tabindex="-1">È un appuntamento!</h2>
     <p><span data-sender></span> riceverà la tua risposta.</p>
+    <button type="button" class="link" data-change>Cambia risposta</button>
   </section>
 
   <section id="declined" data-screen hidden>
     <h2 tabindex="-1">Ricevuto.</h2>
     <p>Grazie della sincerità, <span data-recipient></span>.</p>
+    <button type="button" class="link" data-change>Ci ho ripensato</button>
+  </section>
+
+  <section id="unavailable" data-screen hidden>
+    <h2 tabindex="-1">Questo invito non è disponibile.</h2>
+    <p>Controlla il link, o chiedi a chi te l'ha mandato.</p>
   </section>
 
 </main>

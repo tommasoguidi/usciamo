@@ -17,6 +17,7 @@ from usciamo.config import SECRET_KEY, SESSION_HTTPS_ONLY, WEBAPP_URL
 from usciamo.database.engine import get_db, init_db
 from usciamo.database.models import PasswordResetToken, SignupCode, User
 from usciamo.landing import catalog
+from usciamo.landing.routes import router as landing_router
 from usciamo.services import invites, password_reset
 from usciamo.webapp.auth import (
     PASSWORD_ERRORS,
@@ -40,19 +41,26 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-class _RedactResetToken(logging.Filter):
-    """Keep reset links out of the uvicorn access log: only their hash is in
-    the database, and the log should not undo that."""
+class _RedactSecrets(logging.Filter):
+    """Keep the secrets that travel in addresses out of the uvicorn access log.
+    Only the hash of a reset link is in the database, and whoever holds an
+    invite's link can answer it: the log should undo neither."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
         if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
-            if args[2].startswith("/reset?"):
-                record.args = args[:2] + ("/reset?[redacted]",) + args[3:]
+            path = args[2]
+            if path.startswith("/reset?"):
+                path = "/reset?[redacted]"
+            elif path.startswith("/i/"):
+                # Keep what was asked (/data, /answer), drop whose invite it was.
+                _token, _slash, rest = path[3:].partition("/")
+                path = "/i/[redacted]" + (f"/{rest}" if rest else "")
+            record.args = args[:2] + (path,) + args[3:]
         return True
 
 
-logging.getLogger("uvicorn.access").addFilter(_RedactResetToken())
+logging.getLogger("uvicorn.access").addFilter(_RedactSecrets())
 
 # Fixed hash used to equalize login timing when the username does not exist.
 _DUMMY_HASH = hash_password("timing-equalizer-not-a-real-password")
@@ -75,6 +83,7 @@ app.add_middleware(
 )
 app.mount("/static", StaticFiles(directory=str(WEBAPP_DIR / "static")), name="static")
 app.include_router(invites_router)
+app.include_router(landing_router)
 
 
 @app.exception_handler(RedirectToLogin)
@@ -307,7 +316,7 @@ def home(
             "total": len(owned),
             "archived_count": sum(invite.is_archived for invite in owned),
             "invites": [invite for invite in owned if invites.in_view(invite, view)],
-            "template_names": {slug: info.name for slug, info in catalog.offered().items()},
+            "template_names": {slug: info.name for slug, info in catalog.on_disk().items()},
         },
     )
 

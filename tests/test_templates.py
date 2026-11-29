@@ -64,7 +64,7 @@ def test_gendered_copy_is_off_unless_declared(tpl):
         ('slug = "sample"', 'slug = "other"', "slug: must match"),
         ("schema = 1", "schema = 2", "schema: must be 1"),
         ('tone = "dolce"', 'tone = "piccante"', "tone: one of"),
-        ('version = "0.2.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
+        ('version = "0.3.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
         ('answers = ["yes", "no"]', 'answers = ["yes"]', "must include both yes and no"),
         ('answers = ["yes", "no"]', 'answers = ["yes", "no", "boh"]', "features.answers"),
         ('authors = ["usciamo"]', "authors = []", "authors:"),

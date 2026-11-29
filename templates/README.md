@@ -6,10 +6,9 @@ bundles, isolated from each other and from the app, so anyone can add one
 without touching the app's code.
 
 > **Status: draft.** The manifest format and the file rules below are enforced
-> today (`usciamo-admin templates validate`). The runtime contract (sandbox,
-> SDK, data shapes) is the agreed design but is not implemented yet: the
-> starter cannot run until the landing engine ships. Expect small changes until
-> `schema = 1` is declared stable.
+> today (`usciamo-admin templates validate`). The runtime contract is being
+> built: a template is served and receives its invite, sending the answer comes
+> next. Expect small changes until `schema = 1` is declared stable.
 
 ## Layout
 
@@ -70,17 +69,25 @@ source = "https://fonts.google.com/specimen/Caveat"
 
 ## Runtime contract (draft)
 
-### Isolation
+### How a template is served
 
-The link the recipient opens (`/i/<token>`) is a page of the app, not of the
-template. It renders the link preview, then loads the template's `index.html` in
-an iframe with `sandbox="allow-scripts"`. The template therefore runs with an
-opaque origin: no cookies, no localStorage, no access to the page around it, no
-popups, no navigation of the top window. A Content-Security-Policy lets it load
-only its own files and blocks every network request. Keep state in memory.
+The link the recipient opens (`/i/<token>`) answers with an empty page that hands
+the browser over to your template's own `index.html`, served with the rest of
+your bundle exactly as it is on disk, at an address that changes whenever the
+bundle changes. The template is then the whole page: there is no frame around
+it, and nothing is injected into your HTML.
 
-The only way in or out is the SDK, which talks to the host page through
-`postMessage`. The host validates what the template sends before storing it.
+A Content-Security-Policy applies to it: scripts, styles, images and fonts load
+only from your bundle, and nothing else on the network is reachable. In
+practice: no inline `<script>` and no `onclick=` attributes (put your code in
+`.js` files), no assets from other sites.
+
+Your code is not isolated from the app by the browser: it is reviewed, and it
+runs under that policy. So that isolation can be added later without rewriting
+templates, behave as if it were already there: keep state in memory (no
+cookies, no `localStorage`), make no requests of your own, open no windows. The
+only way in or out is the SDK, and the server validates what a template sends
+before storing it.
 
 ### The SDK
 
@@ -94,9 +101,10 @@ usciamo.track("no_attempt");            // count one dodge of the No button
 await usciamo.answer({ ... });          // send the answer, see below
 ```
 
-Opened outside the app (straight from disk or a static server), the SDK runs in
-dev mode: `ready()` resolves with `sample.json` from the template folder if
-there is one, or with built-in sample data, and `answer()` logs to the console.
+`ready()` rejects when there is no invite behind the address (a wrong link, a
+deleted invite): show something kinder than an empty page. When the invite's
+creator looks at their own invite the SDK runs in preview mode, and nothing they
+do is recorded.
 
 ### Invite data
 
@@ -119,6 +127,7 @@ there is one, or with built-in sample data, and `answer()` logs to the console.
   "allow_custom_option": true,
   "no_gag": {"enabled": true, "limit": 5},
   "locale": "it-IT",
+  "song": null,
   "previous_answer": null
 }
 ```
@@ -128,8 +137,9 @@ when that limit is 0 or the creator turned the gag off for a sincere ask.
 `recipient_gender` is `"f"`, `"m"` or null: the creator is asked only when the
 manifest says `gendered_copy = true`, and may still leave it unsaid.
 `message`, `note`, `address`, `time` and `label` may be null. `slots` and
-`options` may be empty lists. `previous_answer` holds the stored answer (the
-shape below) when the recipient comes back, so the template can offer to
+`options` may be empty lists. `song` is null for now (a later version will
+carry a song to play). `previous_answer` holds the stored answer (the shape
+below) when the recipient comes back, so the template can show it and offer to
 change it.
 
 What to design for: at most 6 slots and 6 options; `recipient` and `sender` up
@@ -180,5 +190,5 @@ has any. `custom_*` take at most 200 characters, `note` at most 500.
 ## Contributing a template
 
 Open a pull request that adds one folder. The validator runs on it, then a human
-reviews the code: templates are sandboxed, but a review is still the gate for
-what the public instance offers. Templates are never uploaded at runtime.
+reviews the code: the review is the gate for what the public instance offers.
+Templates are never uploaded at runtime.

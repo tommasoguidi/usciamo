@@ -60,8 +60,9 @@ Working today:
 
 On the way, roughly in this order:
 
-- [ ] Landing engine: the page behind the link, sandboxed templates, the
-      JavaScript SDK they talk through, link previews.
+- [ ] Landing engine: the page behind the link (it opens already; answering
+      is next), the JavaScript SDK templates talk through, a link that shows
+      nothing in a chat preview.
 - [ ] The first three templates: Bigliettino (the note passed in class),
       Pookie (meme-sweet, with a growing Yes) and Elegante (a formal RSVP, no
       gag).
@@ -88,10 +89,12 @@ A few principles hold throughout:
 
 The page a recipient sees is drawn by a **template**: a self-contained static
 bundle (a manifest, an `index.html`, its own CSS, JS, images and fonts) in its
-own folder under [`templates/`](templates/). Templates never run on the server
-and are loaded in a sandboxed iframe with no network access, so a template
-cannot touch the app, its data or the other templates. That is what makes them
-easy to contribute: **a new template is a pull request that adds one folder.**
+own folder under [`templates/`](templates/). Templates never run on the
+server: their files are served as they are, under a Content-Security-Policy
+that lets a template load only its own bundle, and they reach the app through
+a small SDK. Adding one does not touch the app's code: **a new template is a
+pull request that adds one folder**, reviewed before the public instance
+offers it.
 
 > [!TIP]
 > Want to design an invite? Everything you need is in
@@ -115,8 +118,8 @@ The rules in short:
 - phones first, accessible, and only fonts and images you are allowed to share,
   credited in the manifest.
 
-The spec is still a draft. The manifest and the file rules are enforced today;
-the runtime (sandbox and SDK) arrives with the landing engine, and small
+The spec is still a draft. The manifest and the file rules are enforced today,
+the runtime (how a template is served, the SDK) is being built, and small
 changes are possible until `schema = 1` is declared stable. Feedback on the
 spec is as welcome as templates.
 

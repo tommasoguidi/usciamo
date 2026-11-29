@@ -40,6 +40,10 @@
             <button type="button" class="{{ ui.btn_secondary }}" data-text="{{ link }}" onclick="copyText(this.dataset.text, this)">Copia</button>
             <button type="button" class="{{ ui.btn_primary }}" data-url="{{ link }}" onclick="shareLink(this.dataset.url, 'Ho un invito per te', this)">Condividi</button>
         </div>
+        <p class="text-sm text-muted">
+            <a href="/i/{{ invite.token }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-primary hover:underline underline-offset-4">Guarda l'anteprima</a>:
+            aperto da te, il link non registra nulla.
+        </p>
     </section>
 
     {% set editable = false %}

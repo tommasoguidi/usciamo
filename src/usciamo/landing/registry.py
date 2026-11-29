@@ -10,6 +10,7 @@ but they validate like any other.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import tomllib
@@ -79,6 +80,9 @@ class TemplateInfo:
     gendered_copy: bool  # the copy declines words by the recipient's gender
     credits: tuple[Credit, ...]
     path: Path
+    # Content hash of the bundle: part of its files' URLs, so that they can be
+    # cached for good and a changed template is fetched anew.
+    revision: str = ""
 
     @property
     def hidden(self) -> bool:
@@ -191,6 +195,15 @@ def _check_files(folder: Path) -> list[str]:
     return problems
 
 
+def _revision(folder: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+        digest.update(path.relative_to(folder).as_posix().encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
 def validate(folder: Path) -> list[str]:
     """Every problem with the template in this folder; empty means valid."""
     manifest = folder / MANIFEST
@@ -223,6 +236,7 @@ def load(folder: Path) -> TemplateInfo:
         gendered_copy=features.get("gendered_copy", False),
         credits=tuple(Credit(**c) for c in data.get("credits", [])),
         path=folder,
+        revision=_revision(folder),
     )
 
 

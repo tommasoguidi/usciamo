@@ -113,6 +113,12 @@ def get_owned(db: Session, owner: User, invite_id: int) -> Invite | None:
     return db.query(Invite).filter(Invite.id == invite_id, Invite.owner_id == owner.id).first()
 
 
+def find_by_token(db: Session, token: str) -> Invite | None:
+    """The invite behind a link, draft or published: who may see it is the
+    landing's call."""
+    return db.query(Invite).filter(Invite.token == token).first()
+
+
 def list_owned(db: Session, owner: User) -> list[Invite]:
     """A creator's invites, newest first, with what a list shows of each
     already loaded (the status needs the answer, the cards its date and place)."""

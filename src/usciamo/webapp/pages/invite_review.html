@@ -23,6 +23,11 @@
     {% set editable = true %}
     {% include "_invite_summary.html" %}
 
+    {# The owner's session makes the link a preview: nothing is recorded. A
+       draft with no style has nothing to draw yet. #}
+    {% if template %}
+    <a href="/i/{{ invite.token }}" target="_blank" rel="noopener noreferrer" class="{{ ui.btn_secondary }} block text-center">Anteprima</a>
+    {% endif %}
     <form method="post" action="/invites/{{ invite.id }}/publish">
         <button type="submit" class="{{ ui.btn_primary }} disabled:opacity-40 disabled:shadow-none"{% if problems %} disabled{% endif %}
                 data-confirm="Una volta pubblicato l'invito non si può più modificare. Lo pubblichi?"

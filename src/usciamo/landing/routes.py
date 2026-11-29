@@ -1,0 +1,235 @@
+"""The recipient's side: what answers at an invite's link.
+
+`/i/<token>` is a bare shell, with nothing a link preview could show, whose one
+script hands the browser over to the template's own static document under
+`/t/<slug>/<rev>/`, carrying the token in the URL fragment. From there the SDK
+asks `/i/<token>/data` for the invite. Template files are served as they are,
+under a Content-Security-Policy that lets them load only their own bundle.
+
+A published invite answers to anyone who has the link. A draft answers to its
+owner only, which is how the wizard previews it. The owner's session always
+gets "preview" as its mode.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import logging
+import re
+from html import escape
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from sqlalchemy.orm import Session
+
+from usciamo.database.engine import get_db
+from usciamo.database.models import Invite, User
+from usciamo.landing import catalog, contract
+from usciamo.landing.registry import ENTRY
+from usciamo.services import invites
+from usciamo.webapp.auth import get_current_user
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+SDK_FILE = Path(__file__).parent / "sdk" / "v1" / "usciamo.js"
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+# What a bundle may serve, with the type to declare: Python's own table knows
+# neither webp nor the font formats. The manifest and notes stay on disk.
+MEDIA_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".ttf": "font/ttf",
+    ".otf": "font/otf",
+}
+
+# A template loads its own files and nothing else. The one outside host is
+# Apple's, for the song preview. Inline styles are allowed: with every other
+# source closed they cannot fetch or send anything.
+TEMPLATE_CSP = "; ".join(
+    [
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "media-src https://audio-ssl.itunes.apple.com",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+    ]
+)
+
+# The shell's whole behaviour. It is inline to save a request, and the CSP
+# allows exactly this text by its hash.
+_HANDOVER = "location.replace(document.body.dataset.go)"
+_HANDOVER_HASH = base64.b64encode(hashlib.sha256(_HANDOVER.encode()).digest()).decode()
+# img-src data: is for the empty icon, which the browser treats as an image.
+SHELL_CSP = (
+    f"default-src 'none'; script-src 'sha256-{_HANDOVER_HASH}'; img-src data:; "
+    "base-uri 'none'; frame-ancestors 'self'"
+)
+NOTICE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+
+# No title, no description, no image, an empty icon: a chat app that fetches
+# the link finds nothing to build a preview from (it does not run the script).
+_SHELL = """<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title></title>
+<link rel="icon" href="data:,">
+</head>
+<body data-go="{go}"><script>{script}</script></body>
+</html>
+"""
+
+_NOTICE = """<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title></title>
+<link rel="icon" href="data:,">
+<style>
+body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
+       box-sizing: border-box; background: #fff6f8; color: #3d2335;
+       font: 1.05rem/1.5 ui-rounded, system-ui, sans-serif; text-align: center; }}
+</style>
+</head>
+<body><p>{text}</p></body>
+</html>
+"""
+
+# Every response about an invite: never stored, never indexed, and the address
+# (which is the secret) never sent along to another site.
+PRIVATE_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Robots-Tag": "noindex, nofollow",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+def _notice(text: str, status_code: int) -> HTMLResponse:
+    headers = {**PRIVATE_HEADERS, "Content-Security-Policy": NOTICE_CSP}
+    return HTMLResponse(_NOTICE.format(text=escape(text)), status_code=status_code, headers=headers)
+
+
+def _not_found() -> HTMLResponse:
+    """One answer for a link that never existed, was deleted, or is a draft
+    seen by someone else: they must not be told apart."""
+    return _notice("Questo invito non esiste, o non esiste più.", 404)
+
+
+def _viewable(db: Session, token: str, user: User | None) -> tuple[Invite, str] | None:
+    """The invite behind a token if this visitor may see it, with the mode the
+    SDK must run in: "preview" for its owner, "live" for everyone else."""
+    if not TOKEN_RE.match(token):
+        return None
+    invite = invites.find_by_token(db, token)
+    if invite is None:
+        return None
+    if user is not None and invite.owner_id == user.id:
+        return invite, "preview"
+    return (invite, "live") if not invite.is_draft else None
+
+
+def template_url(slug: str, revision: str, path: str = ENTRY) -> str:
+    return f"/t/{slug}/{revision}/{path}"
+
+
+# --- THE LINK ---
+
+
+@router.get("/i/{token}", response_class=HTMLResponse)
+def invite_shell(
+    token: str, db: Session = Depends(get_db), user: User | None = Depends(get_current_user)
+):
+    found = _viewable(db, token, user)
+    if found is None:
+        return _not_found()
+    invite, _mode = found
+    template = catalog.resolve(invite.template_slug)
+    if template is None:
+        if invite.is_draft:
+            # Only the owner gets here: a draft with no style has nothing to show yet.
+            return RedirectResponse(f"/invites/{invite.id}/review", status_code=303)
+        logger.error(f"Invite {invite.id}: template {invite.template_slug!r} is not on disk.")
+        return _notice("Questo invito non è disponibile in questo momento.", 503)
+    go = f"{template_url(template.slug, template.revision)}#{invite.token}"
+    return HTMLResponse(
+        _SHELL.format(go=escape(go, quote=True), script=_HANDOVER),
+        headers={**PRIVATE_HEADERS, "Content-Security-Policy": SHELL_CSP},
+    )
+
+
+@router.get("/i/{token}/data")
+def invite_data(
+    token: str, db: Session = Depends(get_db), user: User | None = Depends(get_current_user)
+):
+    """What the SDK hands to the template, and the mode it must run in."""
+    found = _viewable(db, token, user)
+    template = catalog.resolve(found[0].template_slug) if found else None
+    if found is None or template is None:
+        return JSONResponse({"error": "not_found"}, status_code=404, headers=PRIVATE_HEADERS)
+    invite, mode = found
+    return JSONResponse(
+        {"mode": mode, "invite": contract.invite_data(invite, template)}, headers=PRIVATE_HEADERS
+    )
+
+
+# --- TEMPLATE FILES AND THE SDK ---
+
+
+@router.get("/t/{slug}/{revision}/{path:path}")
+def template_file(slug: str, revision: str, path: str):
+    """A file of a template's bundle. The address carries no token and the
+    content nothing personal, so the current revision caches for good."""
+    template = catalog.resolve(slug)
+    if template is None:
+        return Response(status_code=404)
+    root = template.path.resolve()
+    target = (root / path).resolve()
+    media_type = MEDIA_TYPES.get(target.suffix.lower())
+    if media_type is None or not target.is_relative_to(root) or not target.is_file():
+        return Response(status_code=404)
+    current = revision == template.revision
+    headers = {
+        # An address of an older revision still answers, with today's file.
+        "Cache-Control": "public, max-age=31536000, immutable" if current else "no-cache",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if target.suffix.lower() == ".html":
+        headers["Content-Security-Policy"] = TEMPLATE_CSP
+        headers["X-Robots-Tag"] = "noindex, nofollow"
+    return FileResponse(target, media_type=media_type, headers=headers)
+
+
+@router.get("/sdk/v1/usciamo.js")
+def sdk():
+    # One fixed address for every template: revalidated on each load, so a fix
+    # to the SDK reaches them all.
+    return FileResponse(
+        SDK_FILE,
+        media_type=MEDIA_TYPES[".js"],
+        headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
+    )

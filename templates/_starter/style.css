@@ -14,6 +14,8 @@
 body {
   margin: 0;
   min-height: 100vh;
+  /* The visible height on phones, where 100vh also counts the browser's bars. */
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -73,9 +75,11 @@ legend { font-weight: 700; margin-bottom: 8px; }
   cursor: pointer;
 }
 .choice:has(input:checked) { border-color: var(--ink); background: #ffd1e0; }
-.choice input { accent-color: var(--ink); width: 18px; height: 18px; }
+.choice input[type=radio] { accent-color: var(--ink); width: 18px; height: 18px; flex: none; }
+/* The text takes the row, so that the field of "Propongo io" has room. */
+.choice > span { flex: 1; min-width: 0; }
 .choice small { display: block; color: var(--muted); }
-.custom { width: 100%; margin-top: 6px; }
+.custom { display: block; margin-top: 6px; }
 
 .note-label { display: block; font-weight: 700; margin-bottom: 6px; }
 textarea, .custom {
@@ -87,6 +91,16 @@ textarea, .custom {
   color: var(--ink);
 }
 .error { min-height: 1.4em; color: #9d174d; font-weight: 700; }
+.link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

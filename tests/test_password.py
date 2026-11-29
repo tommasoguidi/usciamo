@@ -14,7 +14,7 @@ from usciamo.database.models import PasswordResetToken, User
 from usciamo.scheduler import runner
 from usciamo.services import password_reset
 from usciamo.services.clock import now_utc_naive
-from usciamo.webapp.app import _RedactResetToken, app
+from usciamo.webapp.app import _RedactSecrets, app
 from usciamo.webapp.auth import get_current_user, verify_password
 
 
@@ -275,7 +275,7 @@ def test_access_log_redacts_reset_token():
         "uvicorn.access", logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
         ("1.2.3.4:5", "GET", "/reset?token=secret-value", "1.1", 200), None,
     )
-    _RedactResetToken().filter(record)
+    _RedactSecrets().filter(record)
     assert "secret-value" not in record.getMessage()
     assert "/reset?[redacted]" in record.getMessage()
 
