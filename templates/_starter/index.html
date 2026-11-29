@@ -12,6 +12,11 @@
 <script src="main.js" defer></script>
 </head>
 <body>
+<!-- The place for the player of the invite's song. The SDK fills it and shows
+     it when the invite has one; how it looks is in style.css. It stays outside
+     the screens below, in view on every one of them. -->
+<div class="song" data-usciamo-song hidden></div>
+
 <!-- Hidden until main.js knows what to show: the question, a stored answer, or
      that there is no invite behind this address. -->
 <main class="card" hidden>

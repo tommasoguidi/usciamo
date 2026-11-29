@@ -29,7 +29,7 @@
                     <input type="radio" name="template" value="{{ t.slug }}" required
                            data-gag="{{ t.no_gag_limit }}" data-gendered="{{ 'yes' if t.gendered_copy else 'no' }}"
                            class="mt-1 w-5 h-5 border-line text-primary focus:ring-primary"{% if t.slug == selected %} checked{% endif %}>
-                    <span class="space-y-1">
+                    <span class="flex-1 min-w-0 space-y-1">
                         <span class="flex items-center gap-2">
                             <span class="text-[15px] font-extrabold">{{ t.name }}</span>
                             <span class="px-2 py-0.5 rounded-full bg-lavender text-violet-900 text-xs font-bold">{{ t.tone }}</span>
@@ -39,6 +39,11 @@
                             {% if t.no_gag_limit %}Il No scappa {{ t.no_gag_limit }} volte prima di funzionare.{% else %}Nessuno scherzo: il No funziona subito.{% endif %}
                         </span>
                     </span>
+                    {# The template's own screenshot, when its bundle carries one. #}
+                    {% if t.preview %}
+                    <img src="/t/{{ t.slug }}/{{ t.revision }}/preview.webp" alt="" loading="lazy" width="72" height="156"
+                         class="w-[72px] aspect-[390/844] shrink-0 rounded-lg border border-line object-cover object-top">
+                    {% endif %}
                 </span>
             </label>
             {% endfor %}

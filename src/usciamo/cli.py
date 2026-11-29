@@ -108,7 +108,7 @@ def _template_folder(name: str) -> Path | None:
     return None
 
 
-def templates_dev(name: str, port: int) -> int:
+def templates_dev(name: str, port: int, host: str, sample: str | None) -> int:
     """Serve one template with sample data, to work on it in a browser."""
     from usciamo.landing import devserver
 
@@ -116,7 +116,7 @@ def templates_dev(name: str, port: int) -> int:
     if folder is None:
         print(f"No template folder for {name!r}.", file=sys.stderr)
         return 1
-    return devserver.run(folder, port)
+    return devserver.run(folder, port, host=host, sample=Path(sample) if sample else None)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -139,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
     cmd = tpl_commands.add_parser("dev", help="serve a template with sample data, to work on it")
     cmd.add_argument("template", help="a slug, or the path of a template folder")
     cmd.add_argument("--port", type=int, default=8010)
+    cmd.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to open it from a phone on the same network")
+    cmd.add_argument("--sample", help="a file of invite data to use instead of the built-in sample")
 
     args = parser.parse_args(argv)
     if args.command == "reset-link":
@@ -148,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.templates_command == "validate":
         return templates_validate(args.paths)
     if args.templates_command == "dev":
-        return templates_dev(args.template, args.port)
+        return templates_dev(args.template, args.port, args.host, args.sample)
     return templates_new(args.slug, args.dest)
 
 

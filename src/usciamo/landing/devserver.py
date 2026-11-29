@@ -8,8 +8,9 @@ a reload shows how the template greets someone who already answered. A yes that
 proposes its own date or place stays pending, as it would until the creator
 agrees: opening /accept plays that part.
 
-The sample is `sample.json` in the template's folder when there is one (the
-"Invite data" shape of templates/README.md), otherwise the spec's own example.
+The sample is the file given with `--sample`, or `sample.json` in the
+template's folder when there is one (the "Invite data" shape of
+templates/README.md), otherwise the spec's own example.
 """
 
 from __future__ import annotations
@@ -57,10 +58,10 @@ SAMPLE = {
     "previous_answer": None,
 }
 
-# A real preview, for templates that declare they play the song.
-SAMPLE_SONG = {
-    "title": "Nel blu dipinto di blu (Volare)",
-    "artist": "Domenico Modugno",
+# The example of templates/README.md ("Song"), for templates that have a place
+# for the player, and the real clip the SDK plays for it.
+SAMPLE_SONG = {"title": "Nel blu dipinto di blu (Volare)", "artist": "Domenico Modugno"}
+SAMPLE_PLAYER = {
     "preview_url": (
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/78/d3/81/"
         "78d381bb-af05-4fb6-72b2-2ceb5df2b152/mzaf_4003358858270177185.plus.aac.p.m4a"
@@ -73,27 +74,39 @@ class SampleError(ValueError):
     """A sample.json the dev server cannot use; the message says why."""
 
 
-def load_sample(folder: Path, template: TemplateInfo) -> dict:
-    """The invite data the template will receive. The built-in sample follows
-    the manifest as real data does: the template's own gag limit, a gender and
-    a song only when it declares them."""
-    path = folder / registry.SAMPLE
+def _follow_manifest(sample: dict, template: TemplateInfo) -> dict:
+    """What the manifest decides in real data, it decides in a sample too: the
+    gag's limit (the sample can only switch the gag off, as a creator does),
+    and whether a gender and a song reach the template at all."""
+    gag = sample.get("no_gag")
+    switched_on = gag.get("enabled", True) is not False if isinstance(gag, dict) else True
+    sample["no_gag"] = {"enabled": switched_on and template.no_gag_limit > 0, "limit": template.no_gag_limit}
+    if not template.gendered_copy:
+        sample["recipient_gender"] = None
+    if not template.song:
+        sample["song"] = None
+    return sample
+
+
+def load_sample(folder: Path, template: TemplateInfo, path: Path | None = None) -> dict:
+    """The invite data the template will receive: the file at `path`, the
+    folder's own sample, or the built-in one with a song added. Whichever it
+    is, it follows the manifest as real data does."""
+    if path is not None and not path.is_file():
+        raise SampleError(f"{path}: no such file")
+    path = path or folder / registry.SAMPLE
     if path.is_file():
         try:
             sample = json.loads(path.read_text(encoding="utf-8"))
         except ValueError as e:
-            raise SampleError(f"{registry.SAMPLE}: not valid JSON ({e})") from None
+            raise SampleError(f"{path.name}: not valid JSON ({e})") from None
         missing = sorted(SAMPLE.keys() - sample.keys()) if isinstance(sample, dict) else ["everything"]
         if missing:
-            raise SampleError(f"{registry.SAMPLE}: missing {', '.join(missing)} (see templates/README.md, Invite data)")
-        return sample
+            raise SampleError(f"{path.name}: missing {', '.join(missing)} (see templates/README.md, Invite data)")
+        return _follow_manifest(sample, template)
     sample = json.loads(json.dumps(SAMPLE))
-    sample["no_gag"] = {"enabled": template.no_gag_limit > 0, "limit": template.no_gag_limit}
-    if not template.gendered_copy:
-        sample["recipient_gender"] = None
-    if template.song:
-        sample["song"] = dict(SAMPLE_SONG)
-    return sample
+    sample["song"] = dict(SAMPLE_SONG)
+    return _follow_manifest(sample, template)
 
 
 def _stand_in(sample: dict) -> SimpleNamespace:
@@ -102,7 +115,7 @@ def _stand_in(sample: dict) -> SimpleNamespace:
     def rows(items: list, prefix: str) -> list:
         for item in items:
             if not str(item.get("id", "")).startswith(prefix):
-                raise SampleError(f'{registry.SAMPLE}: ids look like "{prefix}1" (found {item.get("id")!r})')
+                raise SampleError(f'sample: ids look like "{prefix}1" (found {item.get("id")!r})')
         return [SimpleNamespace(id=item["id"][len(prefix):]) for item in items]
 
     return SimpleNamespace(
@@ -113,10 +126,12 @@ def _stand_in(sample: dict) -> SimpleNamespace:
     )
 
 
-def create_app(folder: Path) -> FastAPI:
+def create_app(folder: Path, sample_path: Path | None = None) -> FastAPI:
     template = registry.load(folder, files=False)
-    sample = load_sample(folder, template)
+    sample = load_sample(folder, template, sample_path)
     invite = _stand_in(sample)
+    # Whatever song the sample names, the clip played is the built-in one.
+    player = dict(SAMPLE_PLAYER) if template.song and sample["song"] else None
     state = {"answer": sample["previous_answer"]}
     app = FastAPI(title=f"usciamo template dev: {template.slug}")
     start = f"/t/{template.slug}/dev/{registry.ENTRY}#{TOKEN}"
@@ -146,7 +161,7 @@ def create_app(folder: Path) -> FastAPI:
     @app.get(f"/i/{TOKEN}/data")
     def data():
         return JSONResponse(
-            {"mode": "dev", "invite": {**sample, "previous_answer": state["answer"]}},
+            {"mode": "dev", "invite": {**sample, "previous_answer": state["answer"]}, "player": player},
             headers={"Cache-Control": "no-store"},
         )
 
@@ -191,14 +206,29 @@ def create_app(folder: Path) -> FastAPI:
     return app
 
 
-def run(folder: Path, port: int) -> int:
+def _lan_address() -> str | None:
+    """This machine's address on the local network, to type on a phone."""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            # No packet leaves: connecting a UDP socket only picks the route.
+            probe.connect(("192.0.2.1", 9))
+            return probe.getsockname()[0]
+        except OSError:
+            return None
+
+
+def run(folder: Path, port: int, host: str = "127.0.0.1", sample: Path | None = None) -> int:
     """Check the template, say what is wrong with it, and serve it anyway when
-    its manifest can be read: a bundle under work is rarely valid all the time."""
+    its manifest can be read: a bundle under work is rarely valid all the time.
+    A host other than this machine's own (0.0.0.0 for every interface) lets a
+    phone on the same network open it."""
     import uvicorn
 
     problems = registry.validate(folder)
     try:
-        app = create_app(folder)
+        app = create_app(folder, sample)
     except (registry.TemplateError, SampleError) as e:
         for problem in e.args[0] if isinstance(e, registry.TemplateError) else [str(e)]:
             print(f"     {problem}")
@@ -206,7 +236,10 @@ def run(folder: Path, port: int) -> int:
         return 1
     for problem in problems:
         print(f"WARN {problem}")
-    print(f"Serving {folder} at http://127.0.0.1:{port}/  (Ctrl+C to stop)")
+    shown = (_lan_address() or host) if host in ("0.0.0.0", "::") else host
+    print(f"Serving {folder} at http://{shown}:{port}/  (Ctrl+C to stop)")
+    if shown != host:
+        print("Open that address from any device on this network.")
     print("What the page reports is printed here; an accepted answer lasts until you stop.", flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(app, host=host, port=port, log_level="warning")
     return 0

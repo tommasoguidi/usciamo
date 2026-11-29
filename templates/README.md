@@ -23,6 +23,7 @@ templates/
     main.js
     fonts/...
     sample.json        optional: your own invite data for the dev server
+    preview.webp       optional: a screenshot for the creators' picker
 ```
 
 Start a new one from the starter, work on it in a browser, then validate it:
@@ -44,8 +45,11 @@ play the creator agreeing to it. Anything the page's policy blocks is shown in
 a red bar at the top.
 The sample is the example under "Invite data" below, adapted to your manifest;
 put a `sample.json` of the same shape in your folder to try other cases (no
-dates, long names, the gag switched off). The command also lists what the
-validator would reject, and serves the template anyway while you fix it.
+dates, long names, the gag switched off), or name any such file with
+`--sample`. What the manifest decides in real data it decides there too: the
+gag's limit, and whether a gender and a song are passed on. The command also lists what the validator would reject, and serves
+the template anyway while you fix it. With `--host 0.0.0.0` the other devices
+on your network can open it too: the way to try a template on a real phone.
 
 Private templates that should never enter the repo can live in any folder
 listed in `EXTRA_TEMPLATES_DIRS` (separated by `:`): they work on that instance
@@ -67,7 +71,7 @@ authors = ["your name or handle"]
 answers = ["yes", "no"]         # answers the template can send: yes and no always, maybe optional
 no_gag_limit = 5                # dodges before the No gives in, 0 = no gag (max 10)
 gendered_copy = false           # true if some words follow the recipient's gender, see Content rules
-song = false                    # true if the template plays the invite's song, see Song
+song = false                    # true if the template has a place for the song's player, see Song
 
 [[credits]]                     # one entry per third-party asset you bundle
 name = "Caveat"
@@ -90,6 +94,14 @@ source = "https://fonts.google.com/specimen/Caveat"
   `document.cookie`; no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`
   or `sendBeacon`; no `window.open`; no `eval` or `new Function`. The check
   reads the text, so it also trips on these words in a comment.
+- No `<audio>` element and no `new Audio`: the invite's song is played by the
+  SDK. A template that sets `song = true` marks an element of `index.html`
+  with `data-usciamo-song` for its player (see Song).
+- A bundle with font files has at least one `[[credits]]` entry. Ship the
+  license's text next to the fonts when the license asks for it, as the OFL
+  does.
+- `preview.webp`, if you add one, is a portrait screenshot of the template at
+  phone size (about 390 by 844 px): creators see it where they choose.
 
 ## Runtime contract (draft)
 
@@ -189,21 +201,48 @@ to 40 characters, `message` 300, a slot's `label` 30, an option's `title` 80,
 ```json
 {
   "title": "Nel blu dipinto di blu (Volare)",
-  "artist": "Domenico Modugno",
-  "preview_url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/78/d3/81/78d381bb-af05-4fb6-72b2-2ceb5df2b152/mzaf_4003358858270177185.plus.aac.p.m4a",
-  "store_url": "https://music.apple.com/it/album/nel-blu-dipinto-di-blu-volare/41663230?i=41663237"
+  "artist": "Domenico Modugno"
 }
 ```
 
-Only a template whose manifest says `song = true` ever receives one.
-`preview_url` is a 30-second clip served by Apple, to play with an `<audio>`
-element: it is the one address outside your bundle that the page's policy lets
-media load from. `store_url` is the song's page on Apple Music. How to play it
-is under Content rules.
+Only a template whose manifest says `song = true` ever receives one. You do
+not play it: the SDK does, and it draws the player too. What you give it is a
+place, outside your screens so that it stays in view on every one of them:
+
+```html
+<div class="song" data-usciamo-song hidden></div>
+```
+
+When the invite has a song the SDK shows that element and writes five pieces
+inside it, unstyled, for your CSS to dress:
+
+| Piece | What it is |
+| --- | --- |
+| `button.usciamo-song-toggle` | "Senza musica" before the song starts, then "Ferma la musica", then "Fai partire la musica" |
+| `span.usciamo-song-title` | the song's title |
+| `span.usciamo-song-artist` | its artist |
+| `a.usciamo-song-link` | "Ascolta su Apple Music", which opens the song's page there |
+| `span.usciamo-song-credit` | "provided courtesy of iTunes", which Apple asks of whoever plays its previews |
+
+The element itself carries `data-state`: `waiting` until the song starts, then
+`playing` or `paused`.
+
+The song is a 30-second clip streamed from Apple, in a loop. It starts at the
+recipient's first tap anywhere on your page (a browser plays nothing before
+one), unless they tapped "Senza musica" first, and it never starts while the
+player is not on screen. A phone plays it even when set to silent, which is
+why the way out comes before the sound: an opening screen gives that first tap
+a reason, and shows the player before it.
+
+Restyle the five pieces as you like, and hide none of them. Two details: if
+your CSS sets `display` on the element, add `[hidden] { display: none; }` for
+it, or an invite without a song shows an empty player; and keep it away from
+the bottom centre of the page, where the SDK writes its own label when a
+creator previews the invite.
 
 Creators cannot attach a song yet, so for now a real invite always carries
-null. The dev server hands the sample song above to templates that declare
-`song = true`, so the player can be built already.
+null. The dev server gives the sample song above to templates that declare
+`song = true`, and plays a real clip for it.
 
 ### Answer
 
@@ -262,12 +301,14 @@ again). The recipient can answer again later: the new answer replaces the old.
   writes each such line three ways: for `"f"`, for `"m"`, and a neutral one
   ("davvero?") for null. A template that leaves the flag off never receives a
   gender, so its copy must be neutral throughout.
-- **Sound on a tap, and a way to stop it.** A browser plays nothing before the
-  first tap, so start the song on it (an opening screen makes that natural),
-  let it loop, and keep a visible control to stop it. Next to the player show
-  the title and the artist, a link to `store_url` (`target="_blank"
-  rel="noopener noreferrer"`) and the words "provided courtesy of iTunes",
-  which Apple asks of whoever plays its previews.
+- **Offer what the invite allows.** When `allow_custom_slot` or
+  `allow_custom_option` is true the creator has asked for proposals: give the
+  recipient a field for one, next to the listed choices. A question with
+  nothing to pick and no proposal allowed is simply not drawn.
+- **The song's player stays in view.** The SDK plays the invite's song and
+  draws its player in the element you mark (see Song): keep it visible on
+  every screen, every piece of it readable, the button first of all. A
+  template makes no other sound.
 - **Phones first.** It must work from 320 px wide, with touch, mouse and keyboard.
 - **Accessible.** Real `<button>`s and `<label>`s, visible focus, text contrast
   of at least 4.5:1, and `prefers-reduced-motion` respected.

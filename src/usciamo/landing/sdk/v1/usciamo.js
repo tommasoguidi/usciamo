@@ -9,6 +9,9 @@
 // on the same origin, and the server says in which mode to run: "live",
 // "preview" (the invite's owner looking at it: nothing is recorded) or "dev"
 // (the template dev server: sample data, reports printed in its terminal).
+//
+// The invite's song is played here too, in the element a template marks with
+// data-usciamo-song: see "The invite's song" below.
 (function () {
   "use strict";
 
@@ -19,9 +22,11 @@
   let mode = null;
   let dodges = 0;
   let sending = Promise.resolve();
-  // What the page's policy blocked so far; shown on the page in dev mode.
+  // What the page's policy blocked so far, and what else an author should
+  // know; shown on the page in dev mode.
   const blocked = [];
-  let blockedBox = null;
+  const notes = [];
+  let problemsBox = null;
 
   function failure(code, status) {
     const error = new Error("usciamo: " + code);
@@ -111,19 +116,163 @@
 
   // In dev mode, what the policy refused is put in front of the author: on a
   // recipient's phone the same thing would simply not work, with no notice.
-  function showBlocked() {
-    if (mode !== "dev" || blocked.length === 0) return;
-    if (!blockedBox) {
-      blockedBox = overlay({ top: "0", left: "0", right: "0", padding: "10px 14px", background: "#b91c1c" });
-      blockedBox.setAttribute("role", "alert");
+  function showProblems() {
+    if (mode !== "dev" || blocked.length + notes.length === 0) return;
+    if (!problemsBox) {
+      problemsBox = overlay({ top: "0", left: "0", right: "0", padding: "10px 14px", background: "#b91c1c" });
+      problemsBox.setAttribute("role", "alert");
     }
-    blockedBox.textContent = "Bloccato dalla policy della pagina: " + blocked.join("; ");
+    const lines = blocked.length ? ["Bloccato dalla policy della pagina: " + blocked.join("; ")] : [];
+    problemsBox.textContent = lines.concat(notes).join(" · ");
+  }
+
+  function note(text) {
+    if (!notes.includes(text)) notes.push(text);
+    showProblems();
   }
 
   document.addEventListener("securitypolicyviolation", (event) => {
     blocked.push(`${event.blockedURI || "inline"} (${event.effectiveDirective})`);
-    showBlocked();
+    showProblems();
   });
+
+  // --- The invite's song ---
+  //
+  // Played here and not by templates: one place for what browsers make fragile
+  // (nothing may sound before a tap) and for what Apple asks of whoever plays
+  // its previews (title, artist, a link to the song, the attribution). A
+  // template gives the player a place, an element with data-usciamo-song, and
+  // a look: the classes below and data-state (waiting, playing, paused) on the
+  // element are what its CSS hangs on.
+
+  const SONG_BUTTON = {
+    waiting: "Senza musica",
+    playing: "Ferma la musica",
+    paused: "Fai partire la musica",
+  };
+  let song = null;
+
+  function part(tag, className, text) {
+    const el = document.createElement(tag);
+    el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  function whenParsed(run) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", run, { once: true });
+    } else {
+      run();
+    }
+  }
+
+  function setSongState(state) {
+    if (!song) return;
+    song.state = state;
+    song.slot.dataset.state = state;
+    song.toggle.textContent = SONG_BUTTON[state];
+  }
+
+  // A clip that cannot be played takes its player away: no broken control.
+  function dropSong() {
+    if (!song) return;
+    song.slot.replaceChildren();
+    song.slot.hidden = true;
+    delete song.slot.dataset.state;
+    song = null;
+  }
+
+  function startSong() {
+    // No sound without a visible way to stop it.
+    if (song.slot.getClientRects().length === 0) {
+      note("La canzone non parte: l'elemento data-usciamo-song non è visibile");
+      return;
+    }
+    if (!song.audio) {
+      // Created at the first tap: until then the browser has not contacted
+      // the host of the clip.
+      const audio = new Audio();
+      audio.loop = true;
+      audio.preload = "none";
+      audio.addEventListener("playing", () => setSongState("playing"));
+      audio.addEventListener("pause", () => setSongState("paused"));
+      audio.addEventListener("error", dropSong);
+      audio.src = song.source.preview_url;
+      song.audio = audio;
+    }
+    // Refused when the browser sees no tap behind the call: the state stays as
+    // it is and the next tap tries again. One tap may get here twice (pointerup,
+    // then click), which is harmless and covers browsers that honour only one.
+    song.audio.play().catch(() => {});
+  }
+
+  // While it waits, the first tap anywhere on the page starts the song. Taps,
+  // not keys: Enter and Space on a button arrive as clicks, and a Tab on the
+  // way to "Senza musica" must not start what it is going to decline.
+  function onFirstTap(event) {
+    if (!song || song.state !== "waiting") return;
+    // The player's own controls say what they do.
+    if (song.slot.contains(event.target)) return;
+    startSong();
+  }
+
+  function onSongButton() {
+    if (!song) return;
+    if (song.state === "playing") {
+      song.resume = false;
+      song.audio.pause();
+    } else if (song.state === "waiting") {
+      // Declined before it ever sounded.
+      setSongState("paused");
+    } else {
+      startSong();
+    }
+  }
+
+  // A phone keeps playing a page it no longer shows: stop, and pick up again
+  // on return if the browser lets us without a new tap.
+  function onSongVisibility() {
+    if (!song || !song.audio) return;
+    if (document.visibilityState === "hidden") {
+      song.resume = song.state === "playing";
+      if (song.resume) song.audio.pause();
+    } else if (song.resume) {
+      song.resume = false;
+      song.audio.play().catch(() => {});
+    }
+  }
+
+  function setUpSong(info, source) {
+    const slot = document.querySelector("[data-usciamo-song]");
+    if (!slot) return;
+    const usable = info && source && /^https:\/\//.test(source.preview_url) && /^https:\/\//.test(source.store_url);
+    if (!usable) {
+      slot.hidden = true;
+      return;
+    }
+    const toggle = part("button", "usciamo-song-toggle");
+    toggle.type = "button";
+    const link = part("a", "usciamo-song-link", "Ascolta su Apple Music");
+    link.href = source.store_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    slot.replaceChildren(
+      toggle,
+      part("span", "usciamo-song-title", info.title),
+      part("span", "usciamo-song-artist", info.artist),
+      link,
+      part("span", "usciamo-song-credit", "provided courtesy of iTunes"),
+    );
+    song = { slot, toggle, source, audio: null, state: null, resume: false };
+    setSongState("waiting");
+    slot.hidden = false;
+    toggle.addEventListener("click", onSongButton);
+    // pointerup as well, for a page that cancels the click of some tap.
+    document.addEventListener("click", onFirstTap, true);
+    document.addEventListener("pointerup", onFirstTap, true);
+    document.addEventListener("visibilitychange", onSongVisibility);
+  }
 
   // The invite data. Safe to call more than once: the request is made once.
   function ready() {
@@ -134,7 +283,8 @@
         if (mode !== "preview") onceShown(() => reportSeen(0));
         if (mode === "preview") showModePill("Anteprima: non viene registrato nulla");
         if (mode === "dev") showModePill("Sviluppo: dati di esempio");
-        showBlocked();
+        showProblems();
+        whenParsed(() => setUpSong(data.invite.song, data.player));
         return data.invite;
       });
     }

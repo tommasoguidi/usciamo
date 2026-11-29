@@ -1,6 +1,9 @@
 """The runtime contract with templates, as far as it is built: the invite data
 a template receives from the SDK. The shape is the one templates/README.md
 documents ("Invite data"), and a test holds the two together.
+
+Next to it travels what only the SDK reads: where the invite's song is. The
+SDK plays it and draws its player, so a template never needs the addresses.
 """
 
 from __future__ import annotations
@@ -47,8 +50,8 @@ def invite_data(invite: Invite, template: TemplateInfo) -> dict:
             "limit": template.no_gag_limit,
         },
         "locale": LOCALE,
-        # The song arrives with its search (PLAN, phase 4); the key is already
-        # part of the contract.
+        # None, or {"title", "artist"}. The song arrives with its search (PLAN,
+        # phase 4); the key is already part of the contract.
         "song": None,
         "previous_answer": None
         if response is None
@@ -64,3 +67,10 @@ def invite_data(invite: Invite, template: TemplateInfo) -> dict:
             "pending": response.pending,
         },
     }
+
+
+def player_data(invite: Invite, template: TemplateInfo) -> dict | None:
+    """For the SDK alone: {"preview_url", "store_url"} of the invite's song, the
+    clip to play and the page to link, or None when there is nothing to play.
+    Nothing yet: invites get a song with the search of phase 4."""
+    return None

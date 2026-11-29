@@ -23,6 +23,8 @@ MANIFEST = "template.toml"
 ENTRY = "index.html"
 # Optional invite data for the template dev server; never used in production.
 SAMPLE = "sample.json"
+# Optional phone-size screenshot, shown to creators where they pick a template.
+PREVIEW = "preview.webp"
 SCHEMA_VERSION = 1
 # The one script a template loads from outside its bundle.
 SDK_SRC = "/sdk/v1/usciamo.js"
@@ -40,6 +42,7 @@ ALLOWED_SUFFIXES = {
     ".toml", ".md", ".txt",
 }
 TEXT_SUFFIXES = {".html", ".css", ".js", ".json", ".svg"}
+FONT_SUFFIXES = {".woff2", ".woff", ".ttf", ".otf"}
 MAX_FILE_BYTES = 1024 * 1024
 MAX_BUNDLE_BYTES = 3 * 1024 * 1024
 # Dodges a No may take before it must work: the gag is a joke, not a wall.
@@ -63,6 +66,12 @@ _SRC_RE = re.compile(r"""\bsrc\s*=\s*["']?([^"'\s>]+)""", re.IGNORECASE)
 _HANDLER_RE = re.compile(r"<[a-z][^>]*\s(on[a-z]+)\s*=", re.IGNORECASE)
 _JS_URL_RE = re.compile(r"""["']\s*javascript:""", re.IGNORECASE)
 
+# The invite's song is played by the SDK, which also draws its player (title,
+# stop, link to the store, attribution) inside the element a template marks
+# for it. A template brings no audio of its own.
+_SONG_SLOT_RE = re.compile(r"<[a-z][^>]*\sdata-usciamo-song\b", re.IGNORECASE)
+_AUDIO_TAG_RE = re.compile(r"<audio\b", re.IGNORECASE)
+
 # What a template's own code must not do: its state lives in memory and the SDK
 # is its only channel. The policy blocks some of it today, and all of it is what
 # a browser sandbox would forbid, should templates be isolated one day.
@@ -75,6 +84,7 @@ _JS_RULES = (
     ),
     (re.compile(r"\b(window\s*\.\s*open)\b"), "open no windows"),
     (re.compile(r"\b(eval\s*\(|new\s+Function\b)"), "the page's policy will not run it"),
+    (re.compile(r"\bnew\s+(Audio)\b"), "the SDK plays the invite's song"),
 )
 
 
@@ -103,12 +113,14 @@ class TemplateInfo:
     answers: tuple[str, ...]
     no_gag_limit: int  # 0 = the No works at once
     gendered_copy: bool  # the copy declines words by the recipient's gender
-    song: bool  # it can play the invite's song
+    song: bool  # it has a place for the player of the invite's song
     credits: tuple[Credit, ...]
     path: Path
     # Content hash of the bundle: part of its files' URLs, so that they can be
     # cached for good and a changed template is fetched anew.
     revision: str = ""
+    # The bundle carries a preview picture for the picker.
+    preview: bool = False
 
     @property
     def hidden(self) -> bool:
@@ -205,6 +217,8 @@ def _check_code(content: str, suffix: str) -> list[str]:
             problems.append(f"{handler}= attribute (attach handlers from a .js file)")
         if _JS_URL_RE.search(content):
             problems.append("javascript: address (attach handlers from a .js file)")
+        if _AUDIO_TAG_RE.search(content):
+            problems.append("<audio> element (the SDK plays the invite's song)")
     if suffix == ".js":
         for pattern, reason in _JS_RULES:
             for found in sorted(set(pattern.findall(content))):
@@ -213,11 +227,16 @@ def _check_code(content: str, suffix: str) -> list[str]:
     return problems
 
 
-def _check_files(folder: Path) -> list[str]:
+def _check_files(folder: Path, manifest: dict) -> list[str]:
+    """The bundle's files, also against what its manifest declares."""
+    features = manifest.get("features")
+    plays_song = isinstance(features, dict) and features.get("song") is True
+    credited = isinstance(manifest.get("credits"), list) and bool(manifest["credits"])
     problems: list[str] = []
     if not (folder / ENTRY).is_file():
         problems.append(f"{ENTRY}: missing")
     total = 0
+    fonts = False
     for path in sorted(folder.rglob("*")):
         rel = path.relative_to(folder).as_posix()
         if path.is_symlink():
@@ -233,6 +252,7 @@ def _check_files(folder: Path) -> list[str]:
         if size > MAX_FILE_BYTES:
             problems.append(f"{rel}: larger than {MAX_FILE_BYTES // 1024} KB")
         suffix = path.suffix.lower()
+        fonts = fonts or suffix in FONT_SUFFIXES
         if suffix in TEXT_SUFFIXES:
             try:
                 content = path.read_text(encoding="utf-8")
@@ -247,6 +267,10 @@ def _check_files(folder: Path) -> list[str]:
             problems.extend(f"{rel}: {problem}" for problem in _check_code(content, suffix))
             if rel == ENTRY and SDK_SRC not in _script_sources(content):
                 problems.append(f'{rel}: must load the SDK with <script src="{SDK_SRC}">')
+            if rel == ENTRY and plays_song and not _SONG_SLOT_RE.search(content):
+                problems.append(f"{rel}: song = true needs a place for the player, an element with data-usciamo-song")
+    if fonts and not credited:
+        problems.append("credits: a bundle that ships fonts names each family in [[credits]] (name, license, source)")
     if total > MAX_BUNDLE_BYTES:
         problems.append(f"bundle: larger than {MAX_BUNDLE_BYTES // (1024 * 1024)} MB in total")
     return problems
@@ -261,25 +285,30 @@ def _revision(folder: Path) -> str:
     return digest.hexdigest()[:12]
 
 
-def validate_manifest(folder: Path) -> list[str]:
-    """Every problem with the manifest alone."""
+def _read_manifest(folder: Path) -> tuple[dict, list[str]]:
+    """The manifest's data, or why it cannot be read."""
     manifest = folder / MANIFEST
     if not manifest.is_file():
-        return [f"{MANIFEST}: missing"]
+        return {}, [f"{MANIFEST}: missing"]
     try:
-        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        return tomllib.loads(manifest.read_text(encoding="utf-8")), []
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
-        return [f"{MANIFEST}: not valid TOML ({e})"]
-    return _check_manifest(data, folder)
+        return {}, [f"{MANIFEST}: not valid TOML ({e})"]
+
+
+def validate_manifest(folder: Path) -> list[str]:
+    """Every problem with the manifest alone."""
+    data, unreadable = _read_manifest(folder)
+    return unreadable or _check_manifest(data, folder)
 
 
 def validate(folder: Path) -> list[str]:
     """Every problem with the template in this folder; empty means valid."""
-    problems = validate_manifest(folder)
-    if problems and problems[0].startswith(f"{MANIFEST}: "):
+    data, unreadable = _read_manifest(folder)
+    if unreadable:
         # No manifest to speak of: the files cannot be judged against it.
-        return problems
-    return problems + _check_files(folder)
+        return unreadable
+    return _check_manifest(data, folder) + _check_files(folder, data)
 
 
 def load(folder: Path, *, files: bool = True) -> TemplateInfo:
@@ -306,6 +335,7 @@ def load(folder: Path, *, files: bool = True) -> TemplateInfo:
         credits=tuple(Credit(**c) for c in data.get("credits", [])),
         path=folder,
         revision=_revision(folder),
+        preview=(folder / PREVIEW).is_file(),
     )
 
 

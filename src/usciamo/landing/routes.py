@@ -62,7 +62,7 @@ MEDIA_TYPES = {
 }
 
 # A template loads its own files and nothing else. The one outside host is
-# Apple's, for the song preview. Inline styles are allowed: with every other
+# Apple's, for the song preview the SDK plays. Inline styles are allowed: with every other
 # source closed they cannot fetch or send anything.
 TEMPLATE_CSP = "; ".join(
     [
@@ -196,7 +196,12 @@ def invite_data(
         return JSONResponse({"error": "not_found"}, status_code=404, headers=PRIVATE_HEADERS)
     invite, mode = found
     return JSONResponse(
-        {"mode": mode, "invite": contract.invite_data(invite, template)}, headers=PRIVATE_HEADERS
+        {
+            "mode": mode,
+            "invite": contract.invite_data(invite, template),
+            "player": contract.player_data(invite, template),
+        },
+        headers=PRIVATE_HEADERS,
     )
 
 

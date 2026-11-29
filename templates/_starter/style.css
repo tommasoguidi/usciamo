@@ -17,7 +17,9 @@ body {
   /* The visible height on phones, where 100vh also counts the browser's bars. */
   min-height: 100dvh;
   display: grid;
-  place-items: center;
+  grid-template-columns: minmax(0, 420px);
+  place-content: center;
+  gap: 14px;
   padding: 20px;
   background: var(--bg);
   color: var(--ink);
@@ -25,8 +27,6 @@ body {
 }
 
 .card {
-  width: 100%;
-  max-width: 420px;
   padding: 28px 24px;
   border-radius: 24px;
   background: var(--card);
@@ -101,6 +101,43 @@ textarea, .custom {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* The song's player. The SDK writes these five pieces inside the element
+   marked data-usciamo-song and sets data-state on it (waiting, playing,
+   paused); the look is the template's. */
+.song {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  background: var(--card);
+  font-size: 0.9rem;
+}
+/* Setting display above would also show the player when there is no song. */
+.song[hidden] { display: none; }
+.usciamo-song-title { grid-area: 1 / 1; font-weight: 700; }
+.usciamo-song-title::before { content: "♪ "; }
+.usciamo-song-artist { grid-area: 2 / 1; color: var(--muted); }
+.usciamo-song-toggle {
+  grid-area: 1 / 2 / span 2;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.song[data-state="playing"] .usciamo-song-toggle { background: var(--pink); }
+.usciamo-song-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.usciamo-song-link, .usciamo-song-credit { grid-column: 1 / -1; font-size: 0.8rem; }
+.usciamo-song-link { margin-top: 6px; color: var(--ink); }
+.usciamo-song-credit { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
