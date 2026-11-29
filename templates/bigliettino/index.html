@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un bigliettino per te</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/caveat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/patrick-hand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="/sdk/v1/usciamo.js"></script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<!-- Doodles in the corners of the desk. -->
+<svg class="doodle doodle-1" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#f48fb1" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
+<svg class="doodle doodle-2" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
+<svg class="doodle doodle-3" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#f48fb1" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v18M3 12h18M6 6l12 12M18 6L6 18"/></svg>
+<svg class="doodle doodle-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#f48fb1" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
+
+<!-- The song's player: filled and shown by the SDK when the invite has a song. -->
+<div class="song" data-usciamo-song hidden></div>
+
+<!-- Hidden until main.js knows what to show. -->
+<main hidden>
+
+  <section id="closed" data-screen>
+    <div class="note folded">
+      <span class="tape" aria-hidden="true"></span>
+      <span class="corner" aria-hidden="true"></span>
+      <h1 tabindex="-1"><span class="for">per</span> <span class="name" data-fit="2"><mark data-recipient></mark></span></h1>
+      <svg class="heart" aria-hidden="true" viewBox="0 0 24 24" fill="#f9c6d8" stroke="#e8457e" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
+      <p class="whisper">da aprire lontano dalla prof</p>
+    </div>
+    <button type="button" id="open" class="pill pill-big">Apri il bigliettino</button>
+  </section>
+
+  <section id="ask" data-screen hidden>
+    <div class="note sheet tilt-left">
+      <span class="tape" aria-hidden="true"></span>
+      <p class="hello" data-fit="2">Ciao <span data-recipient></span>,</p>
+      <p class="message" id="message"></p>
+      <h1 tabindex="-1" class="question"><mark>Ti va di uscire con me?</mark></h1>
+      <div class="arena" id="arena">
+        <button type="button" id="yes" class="tick"><span class="box" aria-hidden="true"></span>sì</button>
+        <p class="forse"><span class="box" aria-hidden="true"></span><s>forse</s><span class="non-vale">non vale</span></p>
+        <button type="button" id="no" class="tick"><span class="box" aria-hidden="true"></span>no</button>
+      </div>
+      <p class="remark" id="remark" role="status"></p>
+      <p class="error" id="ask-error" role="alert"></p>
+      <p class="signature" data-fit="2" data-sender></p>
+    </div>
+  </section>
+
+  <section id="pick" data-screen hidden>
+    <div class="note sheet">
+      <span class="tape tape-peach" aria-hidden="true"></span>
+      <h2 tabindex="-1" class="shout">Evvai!</h2>
+      <p id="pick-intro"></p>
+      <form id="pick-form" novalidate>
+        <fieldset id="slots">
+          <legend>Quando?</legend>
+        </fieldset>
+        <fieldset id="options">
+          <legend id="options-legend">Cosa facciamo?</legend>
+        </fieldset>
+        <label class="legend" for="note">Due righe per <span data-sender></span> (se vuoi)</label>
+        <textarea id="note" maxlength="500" rows="2" placeholder="tipo: ok, ma offri tu"></textarea>
+        <div class="send">
+          <p class="error" id="pick-error" role="alert"></p>
+          <button type="submit" class="pill pill-pink">Rimanda</button>
+        </div>
+      </form>
+      <button type="button" class="link" id="back-to-ask">torna alla domanda</button>
+    </div>
+  </section>
+
+  <section id="done" data-screen hidden>
+    <div class="note sheet tilt-left center">
+      <span class="tape tape-mint" aria-hidden="true"></span>
+      <h2 tabindex="-1" class="shout shout-big">Affare fatto!</h2>
+      <svg class="heart heart-big" aria-hidden="true" viewBox="0 0 24 24" fill="#f9c6d8" stroke="#e8457e" stroke-width="1.4" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M8.5 9.5c.5-1 1.5-1.6 2.4-1.4" fill="none"/></svg>
+      <div data-when-block>
+        <p>Ci vediamo</p>
+        <p class="when"><mark data-when></mark></p>
+      </div>
+      <p class="what" data-what></p>
+      <p class="stamp" id="countdown"></p>
+      <p class="small"><span data-sender></span> riceverà la tua risposta.</p>
+      <button type="button" class="link" data-change>cambia risposta</button>
+    </div>
+  </section>
+
+  <!-- A yes that proposes another date or place is not a date yet. -->
+  <section id="proposed" data-screen hidden>
+    <div class="note sheet tilt-right center">
+      <span class="tape tape-peach" aria-hidden="true"></span>
+      <h2 tabindex="-1" class="shout">Proposta spedita!</h2>
+      <p>La tua idea:</p>
+      <div data-when-block>
+        <p class="when"><mark data-when></mark></p>
+      </div>
+      <p class="what" data-what></p>
+      <p class="small">Ora la palla passa a <span data-sender></span>.</p>
+      <button type="button" class="link" data-change>cambia risposta</button>
+    </div>
+  </section>
+
+  <section id="declined" data-screen hidden>
+    <div class="note sheet tilt-right">
+      <span class="tape" aria-hidden="true"></span>
+      <h2 tabindex="-1" class="shout shout-ink">Ricevuto.</h2>
+      <p>Grazie della sincerità, <span data-recipient></span>. Questo bigliettino si autodistruggerà con dignità.</p>
+      <svg class="face" aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="#1d3a8a" stroke-width="2.6" stroke-linecap="round"><path d="M32 6c14 0 26 11 26 26S46 58 32 58 6 47 6 32 18 6 32 6z"/><path d="M22 25v3M42 25v3"/><path d="M22 46c5-5 15-5 20 0"/><path d="M44 32c-2 4-2 6 0 7 2-1 2-3 0-7z" fill="#bcd3f2"/></svg>
+      <button type="button" class="link" id="rethink">aspetta, ci ho ripensato</button>
+    </div>
+  </section>
+
+  <section id="unavailable" data-screen hidden>
+    <div class="note sheet tilt-left">
+      <span class="tape" aria-hidden="true"></span>
+      <h2 tabindex="-1" class="shout shout-ink">Bigliettino smarrito.</h2>
+      <p>Qui non c'è nessun invito. Controlla il link, o chiedi a chi te l'ha mandato.</p>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

@@ -215,7 +215,13 @@ def test_style_needs_a_template_that_is_offered(client, db, alice):
 
 def test_style_shows_a_templates_own_picture_when_it_has_one(client, db, alice, monkeypatch):
     invite = make_invite(db, alice)
-    assert "preview.webp" not in client.get(f"/invites/{invite.id}/style").text
+    # The real templates carry one; the starter does not.
+    page = client.get(f"/invites/{invite.id}/style").text
+    bigliettino = catalog.get("bigliettino")
+    assert f'<img src="/t/bigliettino/{bigliettino.revision}/preview.webp"' in page
+    assert "/t/starter/" not in page
+    assert client.get(f"/t/bigliettino/{bigliettino.revision}/preview.webp").headers["content-type"] == "image/webp"
+
     pictured = starter_template(preview=True)
     monkeypatch.setattr(catalog, "offered", lambda: {"starter": pictured})
     page = client.get(f"/invites/{invite.id}/style").text

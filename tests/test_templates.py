@@ -40,6 +40,24 @@ def test_every_template_in_the_repo_is_valid():
         assert registry.validate(folder) == [], folder
 
 
+def test_the_templates_offered_to_creators():
+    offered = registry.discover([TEMPLATES_DIR])
+    assert set(offered) == {"bigliettino"}
+    bigliettino = offered["bigliettino"]
+    assert (bigliettino.tone, bigliettino.answers, bigliettino.no_gag_limit) == ("scherzoso", ("yes", "no"), 5)
+    assert not bigliettino.gendered_copy and bigliettino.song and bigliettino.preview
+    assert {credit.name for credit in bigliettino.credits} == {"Caveat", "Patrick Hand"}
+
+
+def test_bundled_fonts_come_with_their_license():
+    # The OFL asks that its text travel with the fonts.
+    for folder in (p for p in TEMPLATES_DIR.iterdir() if p.is_dir()):
+        if any(folder.rglob("*.woff2")):
+            licenses = list(folder.rglob("OFL*.txt"))
+            assert licenses, folder
+            assert all("SIL Open Font License" in text.read_text(encoding="utf-8") for text in licenses)
+
+
 def test_starter_is_hidden_from_creators():
     assert "starter" not in registry.discover([TEMPLATES_DIR])
     info = registry.discover([TEMPLATES_DIR], include_hidden=True)["starter"]

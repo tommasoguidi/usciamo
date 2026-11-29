@@ -1,0 +1,372 @@
+@font-face {
+  font-family: "Caveat";
+  src: url("fonts/caveat.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Patrick Hand";
+  src: url("fonts/patrick-hand.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --desk: #fce4ec;
+  --paper: #fffdf8;
+  --grid: #d6e4f3;
+  --ink: #1d3a8a;
+  --pen: #c2185b;
+  --hot: #e8457e;
+  --marker: #f9c6d8;
+  --margin: #f3a6bd;
+  /* Pencil grey-blue for the small print: still 5:1 on the paper. */
+  --faded: #55679e;
+  --hand: "Patrick Hand", "Comic Sans MS", cursive;
+  --script: "Caveat", "Patrick Hand", cursive;
+  --sketch: 255px 15px 225px 15px / 15px 225px 15px 255px;
+}
+
+* { box-sizing: border-box; }
+/* Many things here set their own display: hidden must still mean hidden. */
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  /* The visible height on phones, where 100vh also counts the browser's bars. */
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 350px);
+  place-content: center;
+  gap: 20px;
+  /* Room at the bottom for the label the SDK shows in a preview. */
+  padding: 30px 18px 64px;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+p, h1, h2 { margin: 0; }
+h1, h2 { font-weight: 700; }
+h1:focus, h2:focus { outline: none; }
+mark { background: linear-gradient(transparent 58%, var(--marker) 58%); color: inherit; padding: 0 4px; }
+
+.doodle { position: fixed; pointer-events: none; }
+.doodle-1 { left: 14px; top: 18px; width: 36px; transform: rotate(-14deg); }
+.doodle-2 { right: 20px; top: 62px; width: 26px; transform: rotate(18deg); }
+.doodle-3 { left: 26px; bottom: 30px; width: 30px; }
+.doodle-4 { right: 24px; bottom: 24px; width: 40px; transform: rotate(10deg); }
+main, .song { position: relative; }
+
+/* --- The paper --- */
+
+.note {
+  position: relative;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  box-shadow: 0 14px 30px rgba(140, 50, 90, 0.18);
+}
+.sheet { padding: 44px 18px 26px 54px; overflow-wrap: anywhere; }
+/* The margin line of a school notebook. */
+.sheet::before {
+  content: "";
+  position: absolute;
+  left: 40px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--margin);
+}
+/* Slight tilts, kept for the short sheets: on a long one the corners would
+   stick out of a narrow screen. */
+.tilt-left { transform: rotate(-1.2deg); }
+.tilt-right { transform: rotate(1deg); }
+.center { display: flex; flex-direction: column; align-items: center; text-align: center; }
+
+.tape {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 110px;
+  height: 28px;
+  margin-left: -55px;
+  background: rgba(196, 181, 253, 0.8);
+  transform: rotate(3deg);
+}
+.tape-peach { background: rgba(253, 186, 140, 0.75); transform: rotate(-3deg); }
+.tape-mint { background: rgba(167, 243, 208, 0.8); transform: rotate(2deg); }
+
+/* --- The folded note --- */
+
+#closed { display: flex; flex-direction: column; align-items: center; gap: 40px; }
+.folded {
+  width: min(262px, 100%);
+  min-height: 292px;
+  padding: 34px 16px 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  transform: rotate(4deg);
+}
+.folded .tape { transform: rotate(-4deg); }
+.corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(315deg, var(--desk) 50%, #ece3d6 50%);
+  box-shadow: -2px -2px 5px rgba(0, 0, 0, 0.06);
+}
+.folded h1 { width: 100%; font: inherit; }
+.for { display: block; font-size: 1.5rem; }
+.name {
+  display: block;
+  font: 700 4.1rem/1.05 var(--script);
+  overflow-wrap: anywhere;
+}
+.heart { width: 46px; margin-top: 6px; }
+.heart-big { width: 74px; margin-top: 10px; }
+.whisper { margin-top: 8px; font-size: 1.1rem; color: var(--pen); transform: rotate(-3deg); }
+
+/* --- The question --- */
+
+.hello { font: 700 2.4rem/1.1 var(--script); }
+.message { margin-top: 6px; font-size: 1.3rem; line-height: 1.4; }
+.question { margin-top: 22px; font: 700 2.85rem/1.08 var(--script); }
+
+/* Where the "no" box runs: main.js moves it around inside, below the first row. */
+.arena { position: relative; height: 216px; margin-top: 20px; }
+.box {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--ink);
+  border-radius: 3px 6px 2px 5px;
+}
+.tick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 10px 0 0;
+  border: 0;
+  background: none;
+  font: 700 2.25rem/1 var(--script);
+  color: var(--ink);
+  cursor: pointer;
+  /* No wait for a second tap: a tap is a tap. */
+  touch-action: manipulation;
+}
+.tick:focus-visible { outline: 3px dashed var(--pen); outline-offset: 4px; }
+#no { top: 64px; transition: left 0.25s ease, top 0.25s ease; }
+#no .box { border-radius: 5px 3px 4px 6px; }
+.forse {
+  position: absolute;
+  left: 104px;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  font: 700 2.25rem/1 var(--script);
+  color: var(--faded);
+}
+.forse .box { border-color: #8a9cc9; border-radius: 4px 2px 6px 3px; }
+.forse s { text-decoration-color: var(--hot); text-decoration-thickness: 3px; }
+.non-vale {
+  position: absolute;
+  left: 46px;
+  top: 40px;
+  font: 400 1rem/1 var(--hand);
+  color: var(--pen);
+  white-space: nowrap;
+  transform: rotate(-8deg);
+}
+
+.remark { min-height: 28px; color: var(--pen); transform: rotate(-2deg); }
+.error { color: var(--pen); }
+.error:empty { display: none; }
+.signature { margin-top: 8px; text-align: right; font: 700 2.1rem/1.1 var(--script); }
+
+/* --- The picker --- */
+
+.shout { font: 700 2.6rem/1 var(--script); color: var(--pen); transform: rotate(-2deg); }
+.shout-big { font-size: clamp(2.4rem, 13vw, 3.4rem); }
+.shout-ink { color: var(--ink); transform: none; margin-bottom: 12px; font-size: 3.1rem; }
+#pick-intro { margin-top: 4px; }
+
+fieldset { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+legend, .legend { display: block; padding: 0; font: 700 1.9rem/1.15 var(--script); }
+.legend { margin-top: 14px; }
+
+.choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 9px 0 3px;
+  cursor: pointer;
+}
+/* The real radio sits invisible over the drawn box: still tapped, focused and
+   read out as a radio. */
+.choice input[type="radio"] {
+  position: absolute;
+  z-index: 1;
+  left: -4px;
+  top: 6px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice .box { position: relative; width: 22px; height: 22px; margin-top: 3px; }
+.choice input:checked + .box::after {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: -9px;
+  width: 32px;
+  height: 32px;
+  background: url("cross.svg") center / contain no-repeat;
+}
+.choice input:focus-visible + .box { outline: 3px dashed var(--pen); outline-offset: 3px; }
+.choice .text { flex: 1; min-width: 0; }
+.choice small { display: block; font-size: 1rem; line-height: 1.3; color: var(--faded); }
+
+.custom, textarea {
+  display: block;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 2px dashed var(--ink);
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+}
+textarea { resize: none; }
+.custom:focus, textarea:focus { outline: none; border-bottom: 2px solid var(--pen); }
+::placeholder { color: var(--faded); opacity: 1; }
+
+.send { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 18px; }
+.send .error { flex: 1; font-size: 1.1rem; }
+
+.pill {
+  min-height: 52px;
+  padding: 4px 24px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--sketch);
+  background: #ffffff;
+  font: 700 1.9rem/1 var(--script);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pill-big { min-height: 54px; padding: 6px 30px; font-size: 2rem; transform: rotate(-2deg); }
+.pill-pink { background: var(--marker); transform: rotate(2deg); }
+.pill:focus-visible { outline: 3px dashed var(--pen); outline-offset: 4px; }
+.pill:disabled, .tick:disabled { opacity: 0.55; cursor: default; }
+
+.link {
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.1rem;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.link:focus-visible { outline: 3px dashed var(--pen); outline-offset: 2px; }
+
+/* --- The endings --- */
+
+.center > p { margin-top: 10px; }
+.when { font: 700 2.3rem/1.12 var(--script); }
+.what { margin-top: 4px; }
+.what:empty { display: none; }
+.stamp {
+  margin-top: 16px;
+  padding: 2px 14px;
+  border: 2px dashed var(--pen);
+  color: var(--pen);
+  transform: rotate(-2deg);
+}
+.stamp:empty { display: none; }
+.small { margin-top: 18px; font-size: 1.05rem; }
+.face { display: block; width: 88px; margin: 20px auto 14px; }
+
+/* --- The song's player: a label stuck above the note. The SDK writes the
+   pieces, see templates/README.md. --- */
+
+.song {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 8px 12px 8px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 15px 225px 15px 255px / 255px 15px 225px 15px;
+  background: #ffffff;
+  font-size: 1rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  transform: rotate(-1deg);
+}
+/* A long title keeps to two lines and a long artist to one: the label stays a label. */
+.usciamo-song-title {
+  grid-area: 1 / 1;
+  max-height: 2.2em;
+  overflow: hidden;
+  font: 700 1.4rem/1.1 var(--script);
+}
+.usciamo-song-title::before { content: "♪ "; }
+.usciamo-song-artist { grid-area: 2 / 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.usciamo-song-toggle {
+  grid-area: 1 / 2 / span 2;
+  min-height: 44px;
+  padding: 2px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--sketch);
+  background: var(--paper);
+  font: 700 1.3rem/1 var(--script);
+  color: var(--ink);
+  cursor: pointer;
+}
+.song[data-state="playing"] .usciamo-song-toggle { background: var(--marker); }
+.usciamo-song-toggle:focus-visible { outline: 3px dashed var(--pen); outline-offset: 3px; }
+.usciamo-song-link, .usciamo-song-credit { grid-column: 1 / -1; font-size: 0.85rem; }
+.usciamo-song-link { margin-top: 4px; color: var(--ink); }
+.usciamo-song-credit { color: var(--faded); }
+
+/* --- Narrow phones --- */
+
+@media (max-width: 359px) {
+  body { padding-left: 14px; padding-right: 14px; font-size: 1.15rem; }
+  .sheet { padding: 40px 14px 24px 42px; }
+  .sheet::before { left: 30px; }
+  .question { font-size: 2.45rem; }
+  .forse { left: 92px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

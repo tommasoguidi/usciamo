@@ -100,8 +100,9 @@ source = "https://fonts.google.com/specimen/Caveat"
 - A bundle with font files has at least one `[[credits]]` entry. Ship the
   license's text next to the fonts when the license asks for it, as the OFL
   does.
-- `preview.webp`, if you add one, is a portrait screenshot of the template at
-  phone size (about 390 by 844 px): creators see it where they choose.
+- `preview.webp`, if you add one, is a portrait screenshot of the template on
+  a phone, in the proportions of 390 by 844 (the ones here are twice that, for
+  sharp screens): creators see it where they choose.
 
 ## Runtime contract (draft)
 

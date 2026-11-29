@@ -1,0 +1,26 @@
+# Bigliettino: the note passed around in class, with a "no" box that runs away
+# from the pen.
+schema = 1
+slug = "bigliettino"
+name = "Bigliettino"
+description = "Il biglietto passato di nascosto in classe: sì, no, forse (che non vale)."
+tone = "scherzoso"
+version = "0.9.0"
+license = "MIT"
+authors = ["usciamo"]
+
+[features]
+answers = ["yes", "no"]
+no_gag_limit = 5    # main.js has a remark for each dodge
+song = true
+
+# The fonts in fonts/, cut down to Latin; their license is next to them.
+[[credits]]
+name = "Caveat"
+license = "OFL-1.1"
+source = "https://github.com/googlefonts/caveat"
+
+[[credits]]
+name = "Patrick Hand"
+license = "OFL-1.1"
+source = "https://fonts.google.com/specimen/Patrick+Hand"
