@@ -98,13 +98,20 @@ def chrome():
 
 
 @pytest.fixture
-def dev():
-    """Starts a template's dev server: dev("starter"), dev("starter", sample="bare")."""
+def dev(tmp_path):
+    """Starts a template's dev server: dev("starter") for the built-in sample,
+    dev("starter", sample="bare") for one of the files in samples/, and
+    dev("starter", changes={"recipient_gender": "m"}) for the built-in sample
+    with some of it changed."""
     started: list[Dev] = []
 
-    def start(name: str, sample: str | None = None) -> Dev:
+    def start(name: str, sample: str | None = None, changes: dict | None = None) -> Dev:
         folder = next(f for f in (TEMPLATES_DIR / name, TEMPLATES_DIR / f"_{name}") if f.is_dir())
-        server = Dev(folder, SAMPLES / f"{sample}.json" if sample else None).start()
+        path = SAMPLES / f"{sample}.json" if sample else None
+        if changes is not None:
+            path = tmp_path / f"sample-{len(started)}.json"
+            path.write_text(json.dumps({**devserver.SAMPLE, "song": devserver.SAMPLE_SONG, **changes}), encoding="utf-8")
+        server = Dev(folder, path).start()
         started.append(server)
         return server
 

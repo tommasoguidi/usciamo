@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Una domanda per te</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="/sdk/v1/usciamo.js"></script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<!-- The little heart in its moods, drawn once here and used below. -->
+<svg class="defs" aria-hidden="true">
+  <symbol id="heart-hopeful" viewBox="0 0 200 180">
+    <path d="M100 170 C40 125 8 92 8 55 C8 25 32 6 58 6 C78 6 92 17 100 32 C108 17 122 6 142 6 C168 6 192 25 192 55 C192 92 160 125 100 170 Z" fill="#ff8fb3" stroke="#4a1d3a" stroke-width="5" stroke-linejoin="round"/>
+    <ellipse cx="52" cy="98" rx="13" ry="8" fill="#ff5c8a" opacity="0.45"/>
+    <ellipse cx="148" cy="98" rx="13" ry="8" fill="#ff5c8a" opacity="0.45"/>
+    <circle cx="72" cy="76" r="10" fill="#4a1d3a"/>
+    <circle cx="128" cy="76" r="10" fill="#4a1d3a"/>
+    <circle cx="75.5" cy="72" r="3.5" fill="#ffffff"/>
+    <circle cx="131.5" cy="72" r="3.5" fill="#ffffff"/>
+    <path d="M88 100 Q100 112 112 100" fill="none" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="heart-worried" viewBox="0 0 200 180">
+    <path d="M100 170 C40 125 8 92 8 55 C8 25 32 6 58 6 C78 6 92 17 100 32 C108 17 122 6 142 6 C168 6 192 25 192 55 C192 92 160 125 100 170 Z" fill="#ff8fb3" stroke="#4a1d3a" stroke-width="5" stroke-linejoin="round"/>
+    <ellipse cx="52" cy="98" rx="13" ry="8" fill="#ff5c8a" opacity="0.45"/>
+    <ellipse cx="148" cy="98" rx="13" ry="8" fill="#ff5c8a" opacity="0.45"/>
+    <path d="M58 60 L84 52" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M142 60 L116 52" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="72" cy="78" r="10" fill="#4a1d3a"/>
+    <circle cx="128" cy="78" r="10" fill="#4a1d3a"/>
+    <circle cx="75.5" cy="74" r="3.5" fill="#ffffff"/>
+    <circle cx="131.5" cy="74" r="3.5" fill="#ffffff"/>
+    <ellipse cx="100" cy="108" rx="8" ry="10" fill="#4a1d3a"/>
+    <path d="M166 44 q -8 13 0 18 q 8 -5 0 -18 z" fill="#a8d8ff" stroke="#4a1d3a" stroke-width="3" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="heart-crying" viewBox="0 0 200 180">
+    <path d="M100 170 C40 125 8 92 8 55 C8 25 32 6 58 6 C78 6 92 17 100 32 C108 17 122 6 142 6 C168 6 192 25 192 55 C192 92 160 125 100 170 Z" fill="#ff8fb3" stroke="#4a1d3a" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M56 58 L84 48" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M144 58 L116 48" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="72" cy="78" r="14" fill="#4a1d3a"/>
+    <circle cx="128" cy="78" r="14" fill="#4a1d3a"/>
+    <circle cx="77" cy="72" r="5" fill="#ffffff"/>
+    <circle cx="133" cy="72" r="5" fill="#ffffff"/>
+    <circle cx="68" cy="84" r="2.5" fill="#ffffff"/>
+    <circle cx="124" cy="84" r="2.5" fill="#ffffff"/>
+    <path d="M62 94 q -6 18 2 28 q 9 -9 2 -28 z" fill="#a8d8ff" stroke="#4a1d3a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M136 94 q -6 18 2 28 q 9 -9 2 -28 z" fill="#a8d8ff" stroke="#4a1d3a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M82 114 q 4.5 -7 9 0 q 4.5 7 9 0 q 4.5 -7 9 0 q 4.5 7 9 0" fill="none" stroke="#4a1d3a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="heart-happy" viewBox="-20 -24 240 214">
+    <path d="M100 170 C40 125 8 92 8 55 C8 25 32 6 58 6 C78 6 92 17 100 32 C108 17 122 6 142 6 C168 6 192 25 192 55 C192 92 160 125 100 170 Z" fill="#ff8fb3" stroke="#4a1d3a" stroke-width="5" stroke-linejoin="round"/>
+    <ellipse cx="52" cy="98" rx="13" ry="8" fill="#ff5c8a" opacity="0.5"/>
+    <ellipse cx="148" cy="98" rx="13" ry="8" fill="#ff5c8a" opacity="0.5"/>
+    <path d="M58 82 Q72 62 86 82" fill="none" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M114 82 Q128 62 142 82" fill="none" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M78 98 Q100 132 122 98 Z" fill="#4a1d3a" stroke="#4a1d3a" stroke-width="4" stroke-linejoin="round"/>
+    <path transform="translate(168 -20) scale(0.2)" d="M100 170 C40 125 8 92 8 55 C8 25 32 6 58 6 C78 6 92 17 100 32 C108 17 122 6 142 6 C168 6 192 25 192 55 C192 92 160 125 100 170 Z" fill="#ff5c8a" stroke="#4a1d3a" stroke-width="16"/>
+    <path transform="translate(-16 -6) scale(0.15) rotate(-15)" d="M100 170 C40 125 8 92 8 55 C8 25 32 6 58 6 C78 6 92 17 100 32 C108 17 122 6 142 6 C168 6 192 25 192 55 C192 92 160 125 100 170 Z" fill="#ff5c8a" stroke="#4a1d3a" stroke-width="18"/>
+  </symbol>
+  <symbol id="heart-bandaged" viewBox="0 0 200 180">
+    <path d="M100 170 C40 125 8 92 8 55 C8 25 32 6 58 6 C78 6 92 17 100 32 C108 17 122 6 142 6 C168 6 192 25 192 55 C192 92 160 125 100 170 Z" fill="#f7b3c9" stroke="#4a1d3a" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M100 32 L90 58 L106 74 L94 98" fill="none" stroke="#4a1d3a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="rotate(-35 98 66)"><rect x="76" y="58" width="44" height="17" rx="8.5" fill="#ffe2c2" stroke="#4a1d3a" stroke-width="3"/><rect x="92" y="60" width="12" height="13" fill="#f6c79c"/></g>
+    <path d="M56 60 L82 54" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M144 60 L118 54" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M60 80 Q71 88 82 80" fill="none" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M118 80 Q129 88 140 80" fill="none" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M88 116 L112 116" stroke="#4a1d3a" stroke-width="5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="soft-heart" viewBox="0 0 24 24">
+    <path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>
+  </symbol>
+</svg>
+
+<!-- Big pale hearts behind everything. -->
+<svg class="back back-1" aria-hidden="true"><use href="#soft-heart"/></svg>
+<svg class="back back-2" aria-hidden="true"><use href="#soft-heart"/></svg>
+<svg class="back back-3" aria-hidden="true"><use href="#soft-heart"/></svg>
+<svg class="back back-4" aria-hidden="true"><use href="#soft-heart"/></svg>
+
+<!-- The song's player: filled and shown by the SDK when the invite has a song. -->
+<div class="song" data-usciamo-song hidden></div>
+
+<!-- Hidden until main.js knows what to show. -->
+<main hidden>
+
+  <!-- The heart knocks first: a tap here is what lets the song start. -->
+  <section id="opening" data-screen>
+    <p class="tag">per <span data-recipient></span></p>
+    <h1 tabindex="-1" class="psst">Psst!</h1>
+    <div class="bubble">
+      <p id="message"></p>
+      <p class="from" data-sender></p>
+    </div>
+    <svg class="heart" role="img" aria-label="Un cuoricino speranzoso"><use href="#heart-hopeful"/></svg>
+    <button type="button" id="open" class="btn btn-pink btn-big">Dimmi</button>
+  </section>
+
+  <section id="ask" data-screen hidden>
+    <p class="tag">per <span data-recipient></span></p>
+    <p class="plea" id="plea" role="status"></p>
+    <svg class="heart" id="mood" role="img" aria-label="Un cuoricino speranzoso"><use href="#heart-hopeful"/></svg>
+    <h1 tabindex="-1" class="question" data-fit="3"><span data-recipient></span>, vuoi uscire con me?</h1>
+    <div class="answers">
+      <button type="button" id="yes" class="btn btn-pink btn-yes">Sì</button>
+      <button type="button" id="no" class="btn btn-white">No</button>
+    </div>
+    <p class="error" id="ask-error" role="alert"></p>
+  </section>
+
+  <section id="pick" data-screen hidden>
+    <div class="cheer">
+      <svg class="heart heart-small" aria-hidden="true"><use href="#heart-happy"/></svg>
+      <div>
+        <h2 tabindex="-1">Siiiì!</h2>
+        <p id="pick-intro"></p>
+      </div>
+    </div>
+    <form id="pick-form" novalidate>
+      <fieldset id="slots">
+        <legend>Quando ti va?</legend>
+        <div class="stack"></div>
+      </fieldset>
+      <fieldset id="options">
+        <legend>Cosa facciamo?</legend>
+        <div class="tiles"></div>
+      </fieldset>
+      <label class="caps" for="note">Due righe per <span data-sender></span></label>
+      <textarea id="note" maxlength="500" rows="2" placeholder="tipo: ok, ma offri tu"></textarea>
+      <button type="submit" class="btn btn-pink btn-wide">Mando!</button>
+      <p class="error" id="pick-error" role="alert"></p>
+    </form>
+    <button type="button" class="link" id="back-to-ask">Torna alla domanda</button>
+  </section>
+
+  <section id="done" data-screen hidden>
+    <svg class="heart" role="img" aria-label="Un cuoricino felicissimo"><use href="#heart-happy"/></svg>
+    <h2 tabindex="-1" class="headline">È un appuntamento!</h2>
+    <div class="summary" data-summary>
+      <p class="line" data-when-line>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#4a1d3a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>
+        <span data-when></span>
+      </p>
+      <p class="line" data-what-line>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#4a1d3a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>
+        <span data-what></span>
+      </p>
+      <p class="count" id="countdown"></p>
+    </div>
+    <p class="small"><span data-sender></span> riceverà la tua risposta.</p>
+    <button type="button" class="link" data-change>Cambia risposta</button>
+  </section>
+
+  <!-- A yes that proposes another date or place is not a date yet. -->
+  <section id="proposed" data-screen hidden>
+    <svg class="heart" role="img" aria-label="Un cuoricino speranzoso"><use href="#heart-hopeful"/></svg>
+    <h2 tabindex="-1" class="headline">Proposta inviata!</h2>
+    <div class="summary" data-summary>
+      <p class="line" data-when-line>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#4a1d3a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/></svg>
+        <span data-when></span>
+      </p>
+      <p class="line" data-what-line>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#4a1d3a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>
+        <span data-what></span>
+      </p>
+    </div>
+    <p class="small">Ora tocca a <span data-sender></span>: il cuoricino incrocia le dita.</p>
+    <button type="button" class="link" data-change>Cambia risposta</button>
+  </section>
+
+  <section id="declined" data-screen hidden>
+    <svg class="heart" role="img" aria-label="Un cuoricino incerottato"><use href="#heart-bandaged"/></svg>
+    <h2 tabindex="-1" class="headline">Ok, ricevuto.</h2>
+    <p class="lead">Grazie per la sincerità, <span data-recipient></span>. Il cuoricino si riprenderà, con calma.</p>
+    <button type="button" id="rethink" class="btn btn-white">Ci ho ripensato</button>
+  </section>
+
+  <section id="unavailable" data-screen hidden>
+    <svg class="heart" role="img" aria-label="Un cuoricino preoccupato"><use href="#heart-worried"/></svg>
+    <h2 tabindex="-1" class="headline">Ops, qui non c'è niente.</h2>
+    <p class="lead">Controlla il link, o chiedi a chi te l'ha mandato.</p>
+  </section>
+
+</main>
+</body>
+</html>

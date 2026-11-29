@@ -13,7 +13,7 @@ os.environ["SESSION_HTTPS_ONLY"] = "false"
 os.environ["ADMIN_USERNAME"] = ""
 os.environ["ADMIN_PASSWORD"] = ""
 os.environ["EXTRA_TEMPLATES_DIRS"] = ""
-# The repo has no public template before phase 3: offer the starter to the tests.
+# Most tests build their invites with the starter, which creators are not offered.
 os.environ["OFFER_HIDDEN_TEMPLATES"] = "true"
 
 from datetime import date, datetime, timedelta, timezone  # noqa: E402
