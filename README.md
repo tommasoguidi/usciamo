@@ -1,68 +1,199 @@
 # usciamo?
 
-Personal, invite-only web app for playful date invitations. A creator builds an
-invite (who it is for, a few dates and times, some places or things to do, a
-template from jokey to formal), sends the link by hand, and the recipient opens
-a little interactive page to answer: yes, no, or maybe, picking when and where.
+"Usciamo?" is Italian for "shall we go out?". This is a small self-hosted web
+app for asking exactly that, with a bit of theatre: you build a date invitation,
+send the link yourself, and the other person answers on a playful interactive
+page.
 
-Built with FastAPI, Jinja2, Tailwind and SQLite, deployed with docker compose
-behind a shared Traefik edge. Sibling of
-[lesgoski](https://github.com/tommasoguidi/lesgoski) and poghiamo, whose
-architecture it mirrors.
+<!-- TODO(media): hero GIF of a recipient answering an invite, one screenshot per
+     template and one of the creator panel. To be added once the first three
+     templates ship (phase 3). Suggested location: docs/media/. -->
+> 📸 Screenshots and a short GIF will land here together with the first three
+> templates.
 
-**Status:** early. Accounts, settings, admin pages, backups and the template
-registry work; the invite wizard and the recipient's page are next.
+**Status: early, work in progress.** Accounts, admin tools, backups and the
+template toolchain work today; the invite wizard and the recipient's page are
+being built. [Features](#features) lists what is there and what is coming.
+
+## How it works
+
+For the person you invite:
+
+1. **A link arrives**, in whatever chat the two of you already use. Its preview
+   says there is an invite for them, never what the question is.
+2. **It opens a little interactive page.** No account, no app to install.
+   Depending on the template the page is a note passed in class, a pleading
+   meme or a formal card, and the No button may run away a few times before it
+   gives in.
+3. **They answer**: yes, no, or maybe where the template offers it. With a yes
+   they pick one of the proposed dates and one of the places or activities, or
+   suggest their own, and can leave a couple of lines.
+
+For you, the creator: a short wizard (who it is for, a few concrete dates and
+times, some places or things to do, an opening line, a template that sets the
+tone), then a link to send by hand. Your panel shows whether the invite has
+been opened, the answer, the chosen date and place, and how many times the No
+was dodged.
+
+This is the experience the project is building towards; the next section says
+how far it has come.
+
+## Features
+
+Working today:
+
+- [x] Creator accounts with closed signup: a new creator needs a single-use
+      signup code from an admin. No email anywhere.
+- [x] Login, "log out everywhere", password change, admin-issued password reset
+      links.
+- [x] Admin pages for signup codes and users, self-serve account deletion.
+- [x] Nightly SQLite backups with retention.
+- [x] Template toolchain: registry, validator, a starter to copy and the
+      `usciamo-admin templates` CLI.
+- [x] A privacy page in plain language.
+
+On the way, roughly in this order:
+
+- [ ] Invite wizard: who, when (calendar with times or named slots such as
+      "aperitivo"), where or what, style, share.
+- [ ] Invite list with its statuses: draft, sent, seen, answered.
+- [ ] Landing engine: sandboxed templates, the JavaScript SDK they talk
+      through, link previews.
+- [ ] The first three templates: Bigliettino (the note passed in class),
+      Pookie (meme-sweet, with a growing Yes) and Elegante (a formal RSVP, no
+      gag).
+- [ ] Place search on OpenStreetMap data, with "open in Maps" links.
+- [ ] Web Push notifications ("opened", "answered") and an installable panel.
+- [ ] CI validation of template pull requests, and a local MCP server for
+      writing templates with an AI assistant.
+
+A few principles hold throughout:
+
+- **Minimal data.** Creators have a username and a password hash. Recipients
+  have only the first name the creator typed and what they answer. No email, no
+  analytics, no trackers, no third-party assets.
+- **A real No.** Whatever the joke, the recipient can always decline. Every
+  template must respect this, and the creator can switch the gag off for a
+  sincere ask.
+- **Nothing is sent for you.** The app produces a link and a share button. It
+  never contacts the recipient and stores no address or phone number.
+- **No paid services.** Everything runs on one small server.
+
+## Templates, and how to contribute one
+
+The page a recipient sees is drawn by a **template**: a self-contained static
+bundle (a manifest, an `index.html`, its own CSS, JS, images and fonts) in its
+own folder under [`templates/`](templates/). Templates never run on the server
+and are loaded in a sandboxed iframe with no network access, so a template
+cannot touch the app, its data or the other templates. That is what makes them
+easy to contribute: **a new template is a pull request that adds one folder.**
+
+> [!TIP]
+> Want to design an invite? Everything you need is in
+> **[templates/README.md](templates/README.md)**: the manifest, the file rules,
+> the runtime contract and the content rules. It is written for people and for
+> coding agents alike, so you can also hand it to your AI assistant.
+
+```bash
+uv run usciamo-admin templates new my-template                  # copy the starter
+uv run usciamo-admin templates validate templates/my-template   # check it against the rules
+uv run usciamo-admin templates list
+```
+
+The rules in short:
+
+- static files only, every asset bundled, no external URLs (at most 1 MB per
+  file and 3 MB per template);
+- the recipient can always say no, however long the gag lasts;
+- names, dates and places come from the invite data, nothing about people is
+  hardcoded;
+- phones first, accessible, and only fonts and images you are allowed to share,
+  credited in the manifest.
+
+The spec is still a draft. The manifest and the file rules are enforced today;
+the runtime (sandbox and SDK) arrives with the landing engine, and small
+changes are possible until `schema = 1` is declared stable. Feedback on the
+spec is as welcome as templates.
+
+Templates you would rather keep to yourself can live outside the repository,
+in any folder listed in `EXTRA_TEMPLATES_DIRS`: they work on your instance only.
+
+## Self-hosting
+
+usciamo is one Docker image run as two containers (web and scheduler) sharing
+one SQLite file. The provided `docker-compose.yml` expects a
+[Traefik](https://traefik.io/) edge on an external Docker network named `edge`,
+which terminates TLS and rate-limits the auth endpoints. Behind a different
+reverse proxy, drop the labels and expose port 8000 your own way.
+
+```bash
+git clone https://github.com/tommasoguidi/usciamo.git && cd usciamo
+cp .env.example .env
+```
+
+Set at least these in `.env`:
+
+| Variable | Value |
+| --- | --- |
+| `SECRET_KEY` | generated with `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | the first admin, created at first start (the password is not re-applied on restart) |
+| `WEBAPP_URL` | `https://<your domain>`, used to build the links |
+| `APP_DOMAIN` | `<your domain>`, the host Traefik routes to the app |
+| `SESSION_HTTPS_ONLY` | keep `true` |
+
+```bash
+docker compose up -d --build
+curl -s http://127.0.0.1:8002/login    # loopback-only debug port
+```
+
+Then log in as the admin and create signup codes for the other creators from
+Impostazioni › Codici di registrazione.
+
+Good to know:
+
+- **Updates**: `git pull`, then `docker compose up -d --build`.
+- **Forgotten passwords**: there is no email, so an admin creates a reset link
+  from Impostazioni › Utenti and sends it by hand (valid 72 hours, shown once).
+  A locked-out admin gets one on the server with
+  `docker compose exec web usciamo-admin reset-link <username>`.
+- **Backups**: nightly gzip'd copies of the database land in the `backup-data`
+  volume, two weeks of them by default. They live on the same disk as the
+  database: copy them elsewhere if the data matters to you.
+- **Private templates**: mount a folder into the web container and list it in
+  `EXTRA_TEMPLATES_DIRS`.
 
 ## Development
 
-```bash
-uv sync                                   # create .venv and install deps
-cp .env.example .env                      # then edit: SECRET_KEY, admin creds,
-                                          # and SESSION_HTTPS_ONLY=false for http dev
-uv run usciamo-web                        # http://127.0.0.1:8000, auto-reload
-npm install && npm run watch:css          # optional: real Tailwind instead of the CDN fallback
-uv run pytest                             # tests
-```
-
-## Invite templates
-
-Each template is a self-contained static bundle in its own folder under
-[`templates/`](templates/README.md), isolated from the app and from the other
-templates. The README there is the spec: manifest, file rules, runtime contract
-and content rules. To start a new one:
+Python 3.12 managed with [uv](https://docs.astral.sh/uv/); Node is needed only
+to build the Tailwind CSS.
 
 ```bash
-uv run usciamo-admin templates new my-template
-uv run usciamo-admin templates validate templates/my-template
+uv sync                              # create .venv and install the dependencies
+cp .env.example .env                 # set SECRET_KEY and the admin credentials,
+                                     # and SESSION_HTTPS_ONLY=false for plain http
+uv run usciamo-web                   # http://127.0.0.1:8000, with auto-reload
+npm install && npm run watch:css     # optional: the real Tailwind build instead of the CDN fallback
+uv run pytest
 ```
 
-Contributions are welcome as pull requests that add one folder.
+The stack is FastAPI, Jinja2, Tailwind and SQLAlchemy on SQLite, with a small
+scheduler container for the nightly jobs. Where things are:
 
-## Deployment
+| Path | What |
+| --- | --- |
+| `src/usciamo/webapp/` | the creator panel: routes, pages, static files |
+| `src/usciamo/landing/` | template registry and validator |
+| `src/usciamo/scheduler/`, `src/usciamo/services/` | nightly jobs: backups, cleanup |
+| `templates/` | the invite templates and their spec |
+| `tests/` | pytest suite |
 
-GitHub is the source of truth; the server holds a clone. TLS, HTTP→HTTPS
-redirect, security headers and auth rate limiting are handled by the shared
-Traefik edge via the labels in `docker-compose.yml`.
+The panel's copy is in Italian; code, comments and docs are in English.
 
-1. `cp .env.example .env` in the clone, then set a generated `SECRET_KEY`,
-   `ADMIN_USERNAME`/`ADMIN_PASSWORD`, `WEBAPP_URL=https://<domain>`,
-   `APP_DOMAIN=<domain>`, and keep `SESSION_HTTPS_ONLY=true`.
-2. `docker compose up -d --build`, then verify locally:
-   `curl -s http://127.0.0.1:8002/login`.
-
-Updates: commit + push locally, `git pull` on the server,
-`docker compose up -d --build`.
-
-Forgotten passwords: there is no email, so an admin creates a reset link from
-Impostazioni › Utenti and sends it by hand (valid 72 hours, shown once). A
-locked-out admin gets one on the server:
-`docker compose exec web usciamo-admin reset-link <username>`.
-
-Nightly gzip'd SQLite backups land in the `backup-data` volume with two weeks
-of retention. They live on the same disk as the database: copy them elsewhere
-if the data ever becomes hard to rebuild.
+usciamo is the third sibling of
+[lesgoski](https://github.com/tommasoguidi/lesgoski) and poghiamo, two other
+small personal apps sharing the same stack and the same server.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Templates carry their own (open) license in their
-manifest, and credit every third-party asset they bundle.
+MIT, see [LICENSE](LICENSE). Each template carries its own open license in its
+manifest and credits every third-party asset it bundles.
