@@ -45,15 +45,30 @@
                  'inviti' if p == '/' or p.startswith('/invites') else
                  'impostazioni' if p.startswith('/settings') else '' %}
 {% endif %}
+
+{# The section one is in wears the pink pill, with ink text: a colour alone did
+   not say it, least of all next to a tab that was always pink. #}
+{% macro top_link(href, label, active) %}
+<a href="{{ href }}" class="px-3.5 py-1.5 rounded-full text-sm transition-colors {{ 'bg-blush text-ink font-bold' if active else 'text-muted font-semibold hover:text-ink' }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endmacro %}
+
+{% macro bar_tab(href, label, active) %}
+<a href="{{ href }}" class="flex flex-col items-center gap-1 py-1 transition-colors {{ 'text-ink' if active else 'text-muted' }}"{% if active %} aria-current="page"{% endif %}>
+    <span class="w-14 h-8 rounded-full flex items-center justify-center transition-colors{{ ' bg-blush' if active else '' }}">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ caller() }}</svg>
+    </span>
+    <span class="text-[11px] {{ 'font-extrabold' if active else 'font-semibold' }}">{{ label }}</span>
+</a>
+{% endmacro %}
 <header id="app-header" class="sticky top-0 z-50 bg-bg border-b border-line"
         style="padding-top: env(safe-area-inset-top);">
     {% if user %}
     <nav class="hidden md:flex px-6 py-3 items-center justify-between border-b border-line">
         <a href="/">{{ ui.logo() }}</a>
-        <div class="flex items-center gap-5">
-            <a href="/" class="text-sm font-semibold transition-colors {{ 'text-primary' if tab == 'inviti' else 'text-muted hover:text-ink' }}">Inviti</a>
-            <a href="/invites/new" class="text-sm font-semibold transition-colors {{ 'text-primary' if tab == 'nuovo' else 'text-muted hover:text-ink' }}">Nuovo</a>
-            <a href="/settings" class="text-sm font-semibold transition-colors {{ 'text-primary' if tab == 'impostazioni' else 'text-muted hover:text-ink' }}">Impostazioni</a>
+        <div class="flex items-center gap-1.5">
+            {{ top_link("/", "Inviti", tab == "inviti") }}
+            {{ top_link("/invites/new", "Nuovo", tab == "nuovo") }}
+            {{ top_link("/settings", "Impostazioni", tab == "impostazioni") }}
         </div>
     </nav>
     {% endif %}
@@ -68,28 +83,17 @@
 {% if user %}
     <nav id="tabbar" class="md:hidden fixed inset-x-0 bottom-0 z-50 grid grid-cols-3 items-center bg-surface border-t border-line px-2"
          style="height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom);">
-        <a href="/" class="flex flex-col items-center gap-1 py-1 transition-colors {{ 'text-primary' if tab == 'inviti' else 'text-muted' }}">
-            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>
-            </svg>
-            <span class="text-[11px] font-bold">Inviti</span>
-        </a>
-        <a href="/invites/new" class="flex flex-col items-center gap-1 py-1 transition-colors {{ 'text-primary' if tab == 'nuovo' else 'text-muted' }}">
-            <span class="w-12 h-7 rounded-full bg-blush text-ink flex items-center justify-center">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/>
-                </svg>
-            </span>
-            <span class="text-[11px] font-bold">Nuovo</span>
-        </a>
-        <a href="/settings" class="flex flex-col items-center gap-1 py-1 transition-colors {{ 'text-primary' if tab == 'impostazioni' else 'text-muted' }}">
-            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10 6h9"/><path d="M5 6h1.5"/><circle cx="8.25" cy="6" r="1.75"/>
-                <path d="M14 12h5"/><path d="M5 12h4.5"/><circle cx="12.25" cy="12" r="1.75"/>
-                <path d="M10 18h9"/><path d="M5 18h1.5"/><circle cx="8.25" cy="18" r="1.75"/>
-            </svg>
-            <span class="text-[11px] font-bold">Impostazioni</span>
-        </a>
+        {% call bar_tab("/", "Inviti", tab == "inviti") %}
+            <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>
+        {% endcall %}
+        {% call bar_tab("/invites/new", "Nuovo", tab == "nuovo") %}
+            <path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/>
+        {% endcall %}
+        {% call bar_tab("/settings", "Impostazioni", tab == "impostazioni") %}
+            <path d="M10 6h9"/><path d="M5 6h1.5"/><circle cx="8.25" cy="6" r="1.75"/>
+            <path d="M14 12h5"/><path d="M5 12h4.5"/><circle cx="12.25" cy="12" r="1.75"/>
+            <path d="M10 18h9"/><path d="M5 18h1.5"/><circle cx="8.25" cy="18" r="1.75"/>
+        {% endcall %}
     </nav>
 {% endif %}
 

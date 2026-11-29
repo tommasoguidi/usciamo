@@ -51,9 +51,9 @@ def test_subpages_keep_the_settings_tab_active(client, db):
     login(client, "alice", "testpass123")
     page = client.get("/settings/password").text
     assert 'aria-label="Indietro"' in page
-    # The tab bar marks Impostazioni with the accent colour on every settings page.
-    tab = page[page.index('href="/settings" class="flex flex-col'):][:200]
-    assert "text-primary" in tab
+    # The tab bar marks Impostazioni, with its pill, on every settings page.
+    tab = page[page.index('href="/settings" class="flex flex-col'):][:300]
+    assert 'aria-current="page"' in tab and "bg-blush" in tab
 
 
 def test_errors_come_from_codes_only(client, db):

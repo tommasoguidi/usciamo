@@ -358,12 +358,17 @@ def test_home_lists_my_invites_with_their_status(client, db, alice):
 
 def test_nuovo_tab_leads_to_the_wizard(client, db, alice):
     page = client.get("/invites/new").text
-    tab = page[page.index('href="/invites/new" class="flex flex-col'):][:200]
-    assert "text-primary" in tab
+    def bar_tab(page, href):
+        return page[page.index(f'href="{href}" class="flex flex-col'):][:300]
+
+    assert 'aria-current="page"' in bar_tab(page, "/invites/new") and "bg-blush" in bar_tab(page, "/invites/new")
+    # The pill is on one tab at a time: Nuovo wears it only here.
+    assert "bg-blush" not in bar_tab(page, "/") and "bg-blush" not in bar_tab(page, "/settings")
     # An existing invite belongs to the Inviti tab.
     invite = make_invite(db, alice)
     page = client.get(f"/invites/{invite.id}/when").text
-    assert "text-primary" in page[page.index('href="/" class="flex flex-col'):][:200]
+    assert 'aria-current="page"' in bar_tab(page, "/") and "bg-blush" in bar_tab(page, "/")
+    assert "bg-blush" not in bar_tab(page, "/invites/new")
 
 
 # --- Privacy ---

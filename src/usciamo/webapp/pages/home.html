@@ -3,10 +3,12 @@
 {% block header %}
 <h1 class="text-2xl font-extrabold text-ink">{{ "Inviti archiviati" if view == "archived" else "I tuoi inviti" }}</h1>
 {% if total and view != "archived" %}
-<nav aria-label="Filtra gli inviti" class="mt-3 -mx-1 px-1 flex gap-2 overflow-x-auto">
+{# The chips share the row's width (each its own text plus an equal part of
+   what is left), so they fill it on any phone and never scroll sideways. #}
+<nav aria-label="Filtra gli inviti" class="mt-3 flex gap-1.5">
     {% for key, label in [("all", "Tutti"), ("waiting", "In attesa"), ("answered", "Risposti"), ("drafts", "Bozze")] %}
     <a href="{{ '/' if key == 'all' else '/?f=' ~ key }}"{% if key == view %} aria-current="page"{% endif %}
-       class="shrink-0 px-3.5 py-2 rounded-full text-sm transition-colors {{ 'bg-ink text-bg font-bold' if key == view else 'bg-surface border border-line text-ink font-semibold hover:bg-bg' }}">{{ label }}</a>
+       class="flex-auto px-2 py-2 rounded-full border text-center text-[13px] sm:text-sm whitespace-nowrap transition-colors {{ 'bg-ink border-ink text-bg font-bold' if key == view else 'bg-surface border-line text-ink font-semibold hover:bg-bg' }}">{{ label }}</a>
     {% endfor %}
 </nav>
 {% endif %}
