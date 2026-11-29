@@ -21,7 +21,11 @@ logger = logging.getLogger(__name__)
 
 MANIFEST = "template.toml"
 ENTRY = "index.html"
+# Optional invite data for the template dev server; never used in production.
+SAMPLE = "sample.json"
 SCHEMA_VERSION = 1
+# The one script a template loads from outside its bundle.
+SDK_SRC = "/sdk/v1/usciamo.js"
 
 TONES = ("scherzoso", "dolce", "formale")
 ANSWERS = ("yes", "no", "maybe")
@@ -52,6 +56,27 @@ _NAMESPACES = (
     "http://www.w3.org/XML/1998/namespace",
 )
 
+# What the page's Content-Security-Policy refuses to run. The validator says
+# so before a browser does, silently, in front of a recipient.
+_SCRIPT_TAG_RE = re.compile(r"<script\b([^>]*)>", re.IGNORECASE)
+_SRC_RE = re.compile(r"""\bsrc\s*=\s*["']?([^"'\s>]+)""", re.IGNORECASE)
+_HANDLER_RE = re.compile(r"<[a-z][^>]*\s(on[a-z]+)\s*=", re.IGNORECASE)
+_JS_URL_RE = re.compile(r"""["']\s*javascript:""", re.IGNORECASE)
+
+# What a template's own code must not do: its state lives in memory and the SDK
+# is its only channel. The policy blocks some of it today, and all of it is what
+# a browser sandbox would forbid, should templates be isolated one day.
+_JS_RULES = (
+    (re.compile(r"\b(localStorage|sessionStorage|indexedDB)\b"), "keep state in memory"),
+    (re.compile(r"\bdocument\s*\.\s*(cookie)\b"), "keep state in memory"),
+    (
+        re.compile(r"\b(fetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)"),
+        "talk to the app only through the SDK",
+    ),
+    (re.compile(r"\b(window\s*\.\s*open)\b"), "open no windows"),
+    (re.compile(r"\b(eval\s*\(|new\s+Function\b)"), "the page's policy will not run it"),
+)
+
 
 class TemplateError(ValueError):
     """A template that cannot be loaded; args[0] lists the problems."""
@@ -78,6 +103,7 @@ class TemplateInfo:
     answers: tuple[str, ...]
     no_gag_limit: int  # 0 = the No works at once
     gendered_copy: bool  # the copy declines words by the recipient's gender
+    song: bool  # it can play the invite's song
     credits: tuple[Credit, ...]
     path: Path
     # Content hash of the bundle: part of its files' URLs, so that they can be
@@ -146,8 +172,9 @@ def _check_manifest(data: dict, folder: Path) -> list[str]:
     limit = features.get("no_gag_limit", 0)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= MAX_NO_GAG_LIMIT:
         problems.append(f"features.no_gag_limit: a whole number from 0 (no gag) to {MAX_NO_GAG_LIMIT}")
-    if not isinstance(features.get("gendered_copy", False), bool):
-        problems.append("features.gendered_copy: true or false")
+    for flag in ("gendered_copy", "song"):
+        if not isinstance(features.get(flag, False), bool):
+            problems.append(f"features.{flag}: true or false")
 
     credits = data.get("credits", [])
     if not isinstance(credits, list):
@@ -159,6 +186,30 @@ def _check_manifest(data: dict, folder: Path) -> list[str]:
                 for k in ("name", "license", "source")
             ):
                 problems.append(f"credits[{i}]: name, license and source are required")
+    return problems
+
+
+def _script_sources(html: str) -> list[str]:
+    sources = (_SRC_RE.search(attributes) for attributes in _SCRIPT_TAG_RE.findall(html))
+    return [source.group(1) for source in sources if source]
+
+
+def _check_code(content: str, suffix: str) -> list[str]:
+    """What the page's policy would block, or the rules for a template's own
+    code forbid, in one text file."""
+    problems: list[str] = []
+    if suffix in (".html", ".svg"):
+        if any(not _SRC_RE.search(attributes) for attributes in _SCRIPT_TAG_RE.findall(content)):
+            problems.append("inline <script> (put the code in a .js file: the page's policy will not run it)")
+        for handler in sorted(set(h.lower() for h in _HANDLER_RE.findall(content))):
+            problems.append(f"{handler}= attribute (attach handlers from a .js file)")
+        if _JS_URL_RE.search(content):
+            problems.append("javascript: address (attach handlers from a .js file)")
+    if suffix == ".js":
+        for pattern, reason in _JS_RULES:
+            for found in sorted(set(pattern.findall(content))):
+                name = re.sub(r"[\s(]+", "", found)
+                problems.append(f"uses {name} ({reason})")
     return problems
 
 
@@ -181,15 +232,21 @@ def _check_files(folder: Path) -> list[str]:
         total += size
         if size > MAX_FILE_BYTES:
             problems.append(f"{rel}: larger than {MAX_FILE_BYTES // 1024} KB")
-        if path.suffix.lower() in TEXT_SUFFIXES:
+        suffix = path.suffix.lower()
+        if suffix in TEXT_SUFFIXES:
             try:
                 content = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 problems.append(f"{rel}: not UTF-8 text")
                 continue
-            for url in _URL_RE.findall(content):
-                if not url.startswith(_NAMESPACES):
-                    problems.append(f"{rel}: external URL {url!r} (bundle every asset locally)")
+            # The dev sample is data, not code: a song in it has real addresses.
+            if rel != SAMPLE:
+                for url in _URL_RE.findall(content):
+                    if not url.startswith(_NAMESPACES):
+                        problems.append(f"{rel}: external URL {url!r} (bundle every asset locally)")
+            problems.extend(f"{rel}: {problem}" for problem in _check_code(content, suffix))
+            if rel == ENTRY and SDK_SRC not in _script_sources(content):
+                problems.append(f'{rel}: must load the SDK with <script src="{SDK_SRC}">')
     if total > MAX_BUNDLE_BYTES:
         problems.append(f"bundle: larger than {MAX_BUNDLE_BYTES // (1024 * 1024)} MB in total")
     return problems
@@ -204,8 +261,8 @@ def _revision(folder: Path) -> str:
     return digest.hexdigest()[:12]
 
 
-def validate(folder: Path) -> list[str]:
-    """Every problem with the template in this folder; empty means valid."""
+def validate_manifest(folder: Path) -> list[str]:
+    """Every problem with the manifest alone."""
     manifest = folder / MANIFEST
     if not manifest.is_file():
         return [f"{MANIFEST}: missing"]
@@ -213,12 +270,23 @@ def validate(folder: Path) -> list[str]:
         data = tomllib.loads(manifest.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         return [f"{MANIFEST}: not valid TOML ({e})"]
-    return _check_manifest(data, folder) + _check_files(folder)
+    return _check_manifest(data, folder)
 
 
-def load(folder: Path) -> TemplateInfo:
-    """The template in this folder, or TemplateError listing what is wrong."""
-    problems = validate(folder)
+def validate(folder: Path) -> list[str]:
+    """Every problem with the template in this folder; empty means valid."""
+    problems = validate_manifest(folder)
+    if problems and problems[0].startswith(f"{MANIFEST}: "):
+        # No manifest to speak of: the files cannot be judged against it.
+        return problems
+    return problems + _check_files(folder)
+
+
+def load(folder: Path, *, files: bool = True) -> TemplateInfo:
+    """The template in this folder, or TemplateError listing what is wrong.
+    With files=False only the manifest must be right: the dev server serves a
+    bundle that still breaks a file rule, and says which."""
+    problems = validate(folder) if files else validate_manifest(folder)
     if problems:
         raise TemplateError(problems)
     data = tomllib.loads((folder / MANIFEST).read_text(encoding="utf-8"))
@@ -234,6 +302,7 @@ def load(folder: Path) -> TemplateInfo:
         answers=tuple(features.get("answers", ["yes", "no"])),
         no_gag_limit=features.get("no_gag_limit", 0),
         gendered_copy=features.get("gendered_copy", False),
+        song=features.get("song", False),
         credits=tuple(Credit(**c) for c in data.get("credits", [])),
         path=folder,
         revision=_revision(folder),

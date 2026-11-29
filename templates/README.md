@@ -2,13 +2,13 @@
 
 Every folder here is one invite template: the page the recipient opens from the
 link, with its look, its jokes and its flow. Templates are self-contained static
-bundles, isolated from each other and from the app, so anyone can add one
+bundles, independent of each other and of the app, so anyone can add one
 without touching the app's code.
 
-> **Status: draft.** The manifest format and the file rules below are enforced
-> today (`usciamo-admin templates validate`). The runtime contract is being
-> built: a template is served and receives its invite, sending the answer comes
-> next. Expect small changes until `schema = 1` is declared stable.
+> **Status: draft, and working.** Everything below is what the app does today:
+> the starter runs end to end. Small changes are still possible until
+> `schema = 1` is declared stable, which will happen once the first three real
+> templates have been written against it.
 
 ## Layout
 
@@ -22,15 +22,28 @@ templates/
     style.css          everything else is up to you: CSS, JS, images, fonts
     main.js
     fonts/...
+    sample.json        optional: your own invite data for the dev server
 ```
 
-Start a new one from the starter, then validate it:
+Start a new one from the starter, work on it in a browser, then validate it:
 
 ```bash
-uv run usciamo-admin templates new my-template
+uv run usciamo-admin templates new my-template        # copy the starter
+uv run usciamo-admin templates dev my-template        # serve it with sample data
 uv run usciamo-admin templates validate templates/my-template
 uv run usciamo-admin templates list
 ```
+
+`templates dev` serves the one template at http://127.0.0.1:8010/ exactly as the
+app would, with sample data in place of a real invite and no database. What the
+page reports (seen, each dodge, the answer) is checked by the app's own rules
+and printed in the terminal, and an accepted answer is kept until you stop the
+server, so a reload shows how your template greets someone who already
+answered. Anything the page's policy blocks is shown in a red bar at the top.
+The sample is the example under "Invite data" below, adapted to your manifest;
+put a `sample.json` of the same shape in your folder to try other cases (no
+dates, long names, the gag switched off). The command also lists what the
+validator would reject, and serves the template anyway while you fix it.
 
 Private templates that should never enter the repo can live in any folder
 listed in `EXTRA_TEMPLATES_DIRS` (separated by `:`): they work on that instance
@@ -52,6 +65,7 @@ authors = ["your name or handle"]
 answers = ["yes", "no"]         # answers the template can send: yes and no always, maybe optional
 no_gag_limit = 5                # dodges before the No gives in, 0 = no gag (max 10)
 gendered_copy = false           # true if some words follow the recipient's gender, see Content rules
+song = false                    # true if the template plays the invite's song, see Song
 
 [[credits]]                     # one entry per third-party asset you bundle
 name = "Caveat"
@@ -64,8 +78,16 @@ source = "https://fonts.google.com/specimen/Caveat"
 - `index.html` exists; every file is one of: html, css, js, json, svg, png, jpg,
   jpeg, webp, gif, woff2, woff, ttf, otf, toml, md, txt. No dotfiles, no symlinks.
 - At most 1 MB per file and 3 MB per template.
-- No absolute URLs in html, css, js, json or svg (XML namespaces excepted):
-  bundle every font and image. URLs for credits go in the manifest, not in code.
+- No absolute URLs in html, css, js, json or svg (XML namespaces excepted, and
+  `sample.json`): bundle every font and image. URLs for credits go in the
+  manifest, not in code.
+- `index.html` loads the SDK with `<script src="/sdk/v1/usciamo.js">`.
+- No inline `<script>`, no `onclick=` and other `on...=` attributes, no
+  `javascript:` addresses: code lives in `.js` files of the bundle.
+- In `.js` files: no `localStorage`, `sessionStorage`, `indexedDB` or
+  `document.cookie`; no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`
+  or `sendBeacon`; no `window.open`; no `eval` or `new Function`. The check
+  reads the text, so it also trips on these words in a comment.
 
 ## Runtime contract (draft)
 
@@ -80,7 +102,11 @@ it, and nothing is injected into your HTML.
 A Content-Security-Policy applies to it: scripts, styles, images and fonts load
 only from your bundle, and nothing else on the network is reachable. In
 practice: no inline `<script>` and no `onclick=` attributes (put your code in
-`.js` files), no assets from other sites.
+`.js` files), no assets from other sites. Inline styles are allowed.
+
+Two details of being the whole page. The tab shows your `<title>`. And unless
+you declare an icon the browser asks the server for one: ship your own, or
+write `<link rel="icon" href="data:,">` as the starter does.
 
 Your code is not isolated from the app by the browser: it is reviewed, and it
 runs under that policy. So that isolation can be added later without rewriting
@@ -102,9 +128,15 @@ await usciamo.answer({ ... });          // send the answer, see below
 ```
 
 `ready()` rejects when there is no invite behind the address (a wrong link, a
-deleted invite): show something kinder than an empty page. When the invite's
-creator looks at their own invite the SDK runs in preview mode, and nothing they
-do is recorded.
+deleted invite): show something kinder than an empty page. Draw nothing that
+depends on the invite before it resolves.
+
+You never need to know in which mode the SDK runs, it behaves the same in all
+three. For a recipient everything is recorded. When the invite's creator looks
+at their own invite (the wizard's "Anteprima") nothing is, and the SDK says so
+with a small label at the bottom of the page. Under `templates dev` the data is
+the sample. The invite counts as seen when the SDK reports that your page is on
+screen, shortly after `ready()` resolves: you do nothing for it.
 
 ### Invite data
 
@@ -137,14 +169,36 @@ when that limit is 0 or the creator turned the gag off for a sincere ask.
 `recipient_gender` is `"f"`, `"m"` or null: the creator is asked only when the
 manifest says `gendered_copy = true`, and may still leave it unsaid.
 `message`, `note`, `address`, `time` and `label` may be null. `slots` and
-`options` may be empty lists. `song` is null for now (a later version will
-carry a song to play). `previous_answer` holds the stored answer (the shape
-below) when the recipient comes back, so the template can show it and offer to
-change it.
+`options` may be empty lists. `song` is described below. `previous_answer`
+holds the stored answer (the shape under "Answer") when the recipient comes
+back, so the template can show it and offer to change it.
 
 What to design for: at most 6 slots and 6 options; `recipient` and `sender` up
 to 40 characters, `message` 300, a slot's `label` 30, an option's `title` 80,
 `note` 140 and `address` 120.
+
+### Song
+
+`song` is null, or the song the creator attached to the invite:
+
+```json
+{
+  "title": "Nel blu dipinto di blu (Volare)",
+  "artist": "Domenico Modugno",
+  "preview_url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/78/d3/81/78d381bb-af05-4fb6-72b2-2ceb5df2b152/mzaf_4003358858270177185.plus.aac.p.m4a",
+  "store_url": "https://music.apple.com/it/album/nel-blu-dipinto-di-blu-volare/41663230?i=41663237"
+}
+```
+
+Only a template whose manifest says `song = true` ever receives one.
+`preview_url` is a 30-second clip served by Apple, to play with an `<audio>`
+element: it is the one address outside your bundle that the page's policy lets
+media load from. `store_url` is the song's page on Apple Music. How to play it
+is under Content rules.
+
+Creators cannot attach a song yet, so for now a real invite always carries
+null. The dev server hands the sample song above to templates that declare
+`song = true`, so the player can be built already.
 
 ### Answer
 
@@ -199,6 +253,12 @@ again). The recipient can answer again later: the new answer replaces the old.
   writes each such line three ways: for `"f"`, for `"m"`, and a neutral one
   ("davvero?") for null. A template that leaves the flag off never receives a
   gender, so its copy must be neutral throughout.
+- **Sound on a tap, and a way to stop it.** A browser plays nothing before the
+  first tap, so start the song on it (an opening screen makes that natural),
+  let it loop, and keep a visible control to stop it. Next to the player show
+  the title and the artist, a link to `store_url` (`target="_blank"
+  rel="noopener noreferrer"`) and the words "provided courtesy of iTunes",
+  which Apple asks of whoever plays its previews.
 - **Phones first.** It must work from 320 px wide, with touch, mouse and keyboard.
 - **Accessible.** Real `<button>`s and `<label>`s, visible focus, text contrast
   of at least 4.5:1, and `prefers-reduced-motion` respected.

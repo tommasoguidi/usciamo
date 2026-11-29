@@ -316,22 +316,16 @@ def report_answer(
 # --- TEMPLATE FILES AND THE SDK ---
 
 
-@router.get("/t/{slug}/{revision}/{path:path}")
-def template_file(slug: str, revision: str, path: str):
-    """A file of a template's bundle. The address carries no token and the
-    content nothing personal, so the current revision caches for good."""
-    template = catalog.resolve(slug)
-    if template is None:
-        return Response(status_code=404)
-    root = template.path.resolve()
+def bundle_file(folder: Path, path: str, cache_control: str) -> Response:
+    """One file of a bundle, if it is inside the folder and of a type browsers
+    need, with the headers every template file carries."""
+    root = folder.resolve()
     target = (root / path).resolve()
     media_type = MEDIA_TYPES.get(target.suffix.lower())
     if media_type is None or not target.is_relative_to(root) or not target.is_file():
         return Response(status_code=404)
-    current = revision == template.revision
     headers = {
-        # An address of an older revision still answers, with today's file.
-        "Cache-Control": "public, max-age=31536000, immutable" if current else "no-cache",
+        "Cache-Control": cache_control,
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
     }
@@ -339,6 +333,19 @@ def template_file(slug: str, revision: str, path: str):
         headers["Content-Security-Policy"] = TEMPLATE_CSP
         headers["X-Robots-Tag"] = "noindex, nofollow"
     return FileResponse(target, media_type=media_type, headers=headers)
+
+
+@router.get("/t/{slug}/{revision}/{path:path}")
+def template_file(slug: str, revision: str, path: str):
+    """A file of a template's bundle. The address carries no token and the
+    content nothing personal, so the current revision caches for good."""
+    template = catalog.resolve(slug)
+    if template is None:
+        return Response(status_code=404)
+    current = revision == template.revision
+    # An address of an older revision still answers, with today's file.
+    cache = "public, max-age=31536000, immutable" if current else "no-cache"
+    return bundle_file(template.path, path, cache)
 
 
 @router.get("/sdk/v1/usciamo.js")

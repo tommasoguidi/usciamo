@@ -11,10 +11,10 @@ page.
 > 📸 Screenshots and a short GIF will land here together with the first three
 > templates.
 
-**Status: early, work in progress.** The creator's side works today: accounts,
-the wizard that builds an invite, the list that follows each one. The page the
-recipient opens is being built, so an invite's link does not lead anywhere yet.
-[Features](#features) lists what is there and what is coming.
+**Status: early, work in progress.** An invite can be built, sent and answered
+end to end, and the creator's list follows it. What is missing is the look: for
+now the only template is the bare starter, and the first three real ones come
+next. [Features](#features) lists what is there and what is coming.
 
 ## How it works
 
@@ -49,24 +49,27 @@ Working today:
       links.
 - [x] Admin pages for signup codes and users, self-serve account deletion.
 - [x] Nightly SQLite backups with retention.
-- [x] Template toolchain: registry, validator, a starter to copy and the
-      `usciamo-admin templates` CLI.
+- [x] Template toolchain: registry, validator, a starter to copy, a dev server
+      with sample data, all behind the `usciamo-admin templates` CLI.
 - [x] A privacy page in plain language.
 - [x] Invite wizard, saved step by step as a draft: who, when (a calendar to
       tap, with a time or a named moment such as "aperitivo"), where or what,
       style. Publishing gives the link, with copy and share.
 - [x] Invite list with its statuses (draft, sent, seen, answered) and views,
       the invite's page with the answer, duplicate, archive and delete.
+- [x] The recipient's page: the link opens the chosen template, and "seen",
+      the dodges of the No and the answer reach the creator's list. In a chat
+      the link shows no preview, so nothing spoils the question. The creator
+      can preview an invite, also before publishing, without anything being
+      recorded.
 
 On the way, roughly in this order:
 
-- [ ] Landing engine: the page behind the link (it opens already; answering
-      is next), the JavaScript SDK templates talk through, a link that shows
-      nothing in a chat preview.
 - [ ] The first three templates: Bigliettino (the note passed in class),
       Pookie (meme-sweet, with a growing Yes) and Elegante (a formal RSVP, no
       gag).
-- [ ] Place search on OpenStreetMap data, with "open in Maps" links.
+- [ ] Place search on OpenStreetMap data, to fill in a place's name and
+      address.
 - [ ] A song for the invite: a 30-second preview found by search, played on
       the recipient's page.
 - [ ] Web Push notifications ("opened", "answered") and an installable panel.
@@ -104,6 +107,7 @@ offers it.
 
 ```bash
 uv run usciamo-admin templates new my-template                  # copy the starter
+uv run usciamo-admin templates dev my-template                  # work on it in a browser, with sample data
 uv run usciamo-admin templates validate templates/my-template   # check it against the rules
 uv run usciamo-admin templates list
 ```
@@ -112,16 +116,17 @@ The rules in short:
 
 - static files only, every asset bundled, no external URLs (at most 1 MB per
   file and 3 MB per template);
+- code in `.js` files, with the SDK as its only channel: no storage, no
+  requests of its own;
 - the recipient can always say no, however long the gag lasts;
 - names, dates and places come from the invite data, nothing about people is
   hardcoded;
 - phones first, accessible, and only fonts and images you are allowed to share,
   credited in the manifest.
 
-The spec is still a draft. The manifest and the file rules are enforced today,
-the runtime (how a template is served, the SDK) is being built, and small
-changes are possible until `schema = 1` is declared stable. Feedback on the
-spec is as welcome as templates.
+The spec is still a draft: everything in it works today, and small changes are
+possible until `schema = 1` is declared stable, once the first three templates
+have been written against it. Feedback on the spec is as welcome as templates.
 
 Templates you would rather keep to yourself can live outside the repository,
 in any folder listed in `EXTRA_TEMPLATES_DIRS`: they work on your instance only.

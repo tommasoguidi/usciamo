@@ -58,6 +58,84 @@ def test_gendered_copy_is_off_unless_declared(tpl):
     assert not registry.load(tpl).gendered_copy
 
 
+def test_playing_the_song_is_off_unless_declared(tpl):
+    assert not registry.load(tpl).song
+    set_manifest(tpl, "gendered_copy = true", "gendered_copy = true\nsong = true")
+    assert registry.load(tpl).song
+
+
+# --- What the page's policy would refuse, said before a browser does ---
+
+
+def test_the_entry_page_must_load_the_sdk(tpl):
+    page = tpl / "index.html"
+    page.write_text(page.read_text().replace('<script src="/sdk/v1/usciamo.js"></script>', ""))
+    assert any("must load the SDK" in p for p in registry.validate(tpl))
+
+
+@pytest.mark.parametrize(
+    "markup, problem",
+    [
+        ("<script>alert(1)</script>", "inline <script>"),
+        ('<script type="module">import "./x.js"</script>', "inline <script>"),
+        ('<button onclick="go()">Sì</button>', "onclick= attribute"),
+        ('<img src="a.png" onError = "x()">', "onerror= attribute"),
+        ('<a href="javascript:go()">Sì</a>', "javascript: address"),
+    ],
+)
+def test_markup_the_policy_would_not_run_is_rejected(tpl, markup, problem):
+    page = tpl / "index.html"
+    page.write_text(page.read_text().replace("</main>", f"{markup}</main>"))
+    problems = registry.validate(tpl)
+    assert any(p == f"index.html: {problem}" or p.startswith(f"index.html: {problem} ") for p in problems), problems
+
+
+def test_scripts_from_the_bundle_and_plain_words_pass(tpl):
+    page = tpl / "index.html"
+    page.write_text(
+        page.read_text().replace(
+            "</main>", '<script src="extra.js" defer></script><p>Rispondi online, once e solo una volta.</p></main>'
+        )
+    )
+    (tpl / "extra.js").write_text("const one = 1;\n")
+    assert registry.validate(tpl) == []
+
+
+@pytest.mark.parametrize(
+    "code, found",
+    [
+        ('localStorage.setItem("a", 1);', "uses localStorage (keep state in memory)"),
+        ("const c = document.cookie;", "uses cookie (keep state in memory)"),
+        ('await fetch("data.json");', "uses fetch (talk to the app only through the SDK)"),
+        ("new XMLHttpRequest();", "uses XMLHttpRequest (talk to the app only through the SDK)"),
+        ('window.open("x.html");', "uses window.open (open no windows)"),
+        ('eval("1 + 1");', "uses eval (the page's policy will not run it)"),
+    ],
+)
+def test_code_that_steps_outside_the_sdk_is_rejected(tpl, code, found):
+    with open(tpl / "main.js", "a", encoding="utf-8") as script:
+        script.write(f"\n{code}\n")
+    assert f"main.js: {found}" in registry.validate(tpl)
+
+
+def test_the_dev_sample_may_hold_addresses_code_may_not(tpl):
+    (tpl / "sample.json").write_text('{"song": {"preview_url": "https://audio-ssl.itunes.apple.com/x.m4a"}}')
+    assert registry.validate(tpl) == []
+    (tpl / "data.json").write_text('{"font": "https://fonts.example/x.woff2"}')
+    assert any(p.startswith("data.json: external URL") for p in registry.validate(tpl))
+
+
+def test_a_bundle_with_file_problems_still_loads_by_its_manifest(tpl):
+    # What the dev server needs: the manifest is enough to serve work in progress.
+    (tpl / "index.html").write_text("<script>broken()</script>")
+    with pytest.raises(registry.TemplateError):
+        registry.load(tpl)
+    assert registry.load(tpl, files=False).slug == "sample"
+    set_manifest(tpl, 'tone = "dolce"', 'tone = "piccante"')
+    with pytest.raises(registry.TemplateError):
+        registry.load(tpl, files=False)
+
+
 @pytest.mark.parametrize(
     "old, new, problem",
     [
@@ -71,6 +149,7 @@ def test_gendered_copy_is_off_unless_declared(tpl):
         ("no_gag_limit = 4", "no_gag_limit = 11", "features.no_gag_limit"),
         ("no_gag_limit = 4", "no_gag_limit = true", "features.no_gag_limit"),
         ("gendered_copy = true", 'gendered_copy = "f"', "features.gendered_copy"),
+        ("gendered_copy = true", "gendered_copy = true\nsong = 1", "features.song"),
     ],
 )
 def test_manifest_rules(tpl, old, new, problem):

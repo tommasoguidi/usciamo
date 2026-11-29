@@ -2,6 +2,7 @@
 
 On the server:   docker compose exec web usciamo-admin reset-link <username>
 In a checkout:   uv run usciamo-admin templates new <slug>
+                 uv run usciamo-admin templates dev <slug>
 """
 
 import argparse
@@ -95,6 +96,29 @@ def templates_new(slug: str, dest: str | None) -> int:
     return 0
 
 
+def _template_folder(name: str) -> Path | None:
+    """A template by path, or by slug in the template folders. Found by folder
+    name, not through the registry: a bundle under work may not validate yet."""
+    if Path(name).is_dir():
+        return Path(name)
+    for base in (TEMPLATES_DIR, *EXTRA_TEMPLATES_DIRS):
+        for candidate in (base / name, base / f"_{name}"):
+            if candidate.is_dir():
+                return candidate
+    return None
+
+
+def templates_dev(name: str, port: int) -> int:
+    """Serve one template with sample data, to work on it in a browser."""
+    from usciamo.landing import devserver
+
+    folder = _template_folder(name)
+    if folder is None:
+        print(f"No template folder for {name!r}.", file=sys.stderr)
+        return 1
+    return devserver.run(folder, port)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="usciamo-admin", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -112,6 +136,9 @@ def main(argv: list[str] | None = None) -> int:
     cmd = tpl_commands.add_parser("new", help="start a template from the starter")
     cmd.add_argument("slug")
     cmd.add_argument("--dest", help="parent folder (default: the templates dir)")
+    cmd = tpl_commands.add_parser("dev", help="serve a template with sample data, to work on it")
+    cmd.add_argument("template", help="a slug, or the path of a template folder")
+    cmd.add_argument("--port", type=int, default=8010)
 
     args = parser.parse_args(argv)
     if args.command == "reset-link":
@@ -120,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
         return templates_list()
     if args.templates_command == "validate":
         return templates_validate(args.paths)
+    if args.templates_command == "dev":
+        return templates_dev(args.template, args.port)
     return templates_new(args.slug, args.dest)
 
 

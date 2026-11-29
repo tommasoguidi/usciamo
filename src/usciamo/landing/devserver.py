@@ -1,0 +1,198 @@
+"""A template's dev server: `usciamo-admin templates dev <template>`.
+
+It serves one template folder at the same addresses the app uses, with sample
+invite data in place of a real invite and no database. The SDK runs as it does
+live, in "dev" mode: what the page reports is checked by the same rules and
+printed here, and an accepted answer is remembered until the server stops, so
+a reload shows how the template greets someone who already answered.
+
+The sample is `sample.json` in the template's folder when there is one (the
+"Invite data" shape of templates/README.md), otherwise the spec's own example.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+
+from usciamo.landing import registry, routes
+from usciamo.landing.registry import TemplateInfo
+from usciamo.services import invites
+from usciamo.services.invites import InviteError
+
+# The token the dev server answers to: the template opens at ...#dev.
+TOKEN = "dev"
+
+# The example of templates/README.md ("Invite data"); a test keeps them equal.
+SAMPLE = {
+    "recipient": "Giulia",
+    "recipient_gender": "f",
+    "sender": "Ale",
+    "message": "Ho una domanda per te.",
+    "slots": [
+        {"id": "s1", "date": "2026-12-04", "time": "20:30", "label": "cena"},
+        {"id": "s2", "date": "2026-12-05", "time": None, "label": "aperitivo"},
+    ],
+    "options": [
+        {
+            "id": "o1",
+            "kind": "place",
+            "title": "Aperitivo in Piazza del Campo",
+            "note": "il bar con i tavolini al sole",
+            "address": "Piazza del Campo, Siena",
+        },
+        {"id": "o2", "kind": "activity", "title": "Gelato e passeggiata", "note": None, "address": None},
+    ],
+    "allow_custom_slot": True,
+    "allow_custom_option": True,
+    "no_gag": {"enabled": True, "limit": 5},
+    "locale": "it-IT",
+    "song": None,
+    "previous_answer": None,
+}
+
+# A real preview, for templates that declare they play the song.
+SAMPLE_SONG = {
+    "title": "Nel blu dipinto di blu (Volare)",
+    "artist": "Domenico Modugno",
+    "preview_url": (
+        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/78/d3/81/"
+        "78d381bb-af05-4fb6-72b2-2ceb5df2b152/mzaf_4003358858270177185.plus.aac.p.m4a"
+    ),
+    "store_url": "https://music.apple.com/it/album/nel-blu-dipinto-di-blu-volare/41663230?i=41663237",
+}
+
+
+class SampleError(ValueError):
+    """A sample.json the dev server cannot use; the message says why."""
+
+
+def load_sample(folder: Path, template: TemplateInfo) -> dict:
+    """The invite data the template will receive. The built-in sample follows
+    the manifest as real data does: the template's own gag limit, a gender and
+    a song only when it declares them."""
+    path = folder / registry.SAMPLE
+    if path.is_file():
+        try:
+            sample = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as e:
+            raise SampleError(f"{registry.SAMPLE}: not valid JSON ({e})") from None
+        missing = sorted(SAMPLE.keys() - sample.keys()) if isinstance(sample, dict) else ["everything"]
+        if missing:
+            raise SampleError(f"{registry.SAMPLE}: missing {', '.join(missing)} (see templates/README.md, Invite data)")
+        return sample
+    sample = json.loads(json.dumps(SAMPLE))
+    sample["no_gag"] = {"enabled": template.no_gag_limit > 0, "limit": template.no_gag_limit}
+    if not template.gendered_copy:
+        sample["recipient_gender"] = None
+    if template.song:
+        sample["song"] = dict(SAMPLE_SONG)
+    return sample
+
+
+def _stand_in(sample: dict) -> SimpleNamespace:
+    """What `check_answer` needs of an invite, built from the sample."""
+
+    def rows(items: list, prefix: str) -> list:
+        for item in items:
+            if not str(item.get("id", "")).startswith(prefix):
+                raise SampleError(f'{registry.SAMPLE}: ids look like "{prefix}1" (found {item.get("id")!r})')
+        return [SimpleNamespace(id=item["id"][len(prefix):]) for item in items]
+
+    return SimpleNamespace(
+        slots=rows(sample["slots"], "s"),
+        options=rows(sample["options"], "o"),
+        allow_custom_slot=bool(sample["allow_custom_slot"]),
+        allow_custom_option=bool(sample["allow_custom_option"]),
+    )
+
+
+def create_app(folder: Path) -> FastAPI:
+    template = registry.load(folder, files=False)
+    sample = load_sample(folder, template)
+    invite = _stand_in(sample)
+    state = {"answer": sample["previous_answer"]}
+    app = FastAPI(title=f"usciamo template dev: {template.slug}")
+    start = f"/t/{template.slug}/dev/{registry.ENTRY}#{TOKEN}"
+
+    def say(text: str) -> None:
+        print(f"[{template.slug}] {text}", flush=True)
+
+    @app.get("/")
+    def open_template():
+        return RedirectResponse(start)
+
+    @app.get("/t/{slug}/{revision}/{path:path}")
+    def template_file(slug: str, revision: str, path: str):
+        # Never cached: the next reload must show the file as it is now.
+        return routes.bundle_file(folder, path, "no-store")
+
+    app.get("/sdk/v1/usciamo.js")(routes.sdk)
+
+    @app.get(f"/i/{TOKEN}/data")
+    def data():
+        return JSONResponse(
+            {"mode": "dev", "invite": {**sample, "previous_answer": state["answer"]}},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post(f"/i/{TOKEN}/seen")
+    def seen():
+        say("seen")
+        return Response(status_code=204)
+
+    @app.post(f"/i/{TOKEN}/dodge")
+    def dodge(body: object = Depends(routes.json_body)):
+        if isinstance(body, Response):
+            return body
+        say(f"dodge {json.dumps(body, ensure_ascii=False)}")
+        return Response(status_code=204)
+
+    @app.post(f"/i/{TOKEN}/answer")
+    def answer(body: object = Depends(routes.json_body)):
+        if isinstance(body, Response):
+            say("answer refused: shape (not JSON, or too large)")
+            return body
+        try:
+            checked = invites.check_answer(invite, template, body)
+        except InviteError as e:
+            say(f"answer refused: {e.code}  {json.dumps(body, ensure_ascii=False)}")
+            return JSONResponse({"error": e.code}, status_code=422)
+        say(f"answer accepted  {json.dumps(body, ensure_ascii=False)}")
+        state["answer"] = {
+            "answer": checked.answer,
+            "slot_id": f"s{checked.slot_id}" if checked.slot_id else None,
+            "custom_slot": checked.custom_slot,
+            "option_id": f"o{checked.option_id}" if checked.option_id else None,
+            "custom_option": checked.custom_option,
+            "note": checked.note,
+            "no_attempts": checked.no_attempts or 0,
+        }
+        return Response(status_code=204)
+
+    return app
+
+
+def run(folder: Path, port: int) -> int:
+    """Check the template, say what is wrong with it, and serve it anyway when
+    its manifest can be read: a bundle under work is rarely valid all the time."""
+    import uvicorn
+
+    problems = registry.validate(folder)
+    try:
+        app = create_app(folder)
+    except (registry.TemplateError, SampleError) as e:
+        for problem in e.args[0] if isinstance(e, registry.TemplateError) else [str(e)]:
+            print(f"     {problem}")
+        print("The manifest and the sample must be right before the template can be served.")
+        return 1
+    for problem in problems:
+        print(f"WARN {problem}")
+    print(f"Serving {folder} at http://127.0.0.1:{port}/  (Ctrl+C to stop)")
+    print("What the page reports is printed here; an accepted answer lasts until you stop.", flush=True)
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    return 0

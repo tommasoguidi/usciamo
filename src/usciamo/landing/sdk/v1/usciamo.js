@@ -8,7 +8,7 @@
 // URL fragment of the template's document; every call goes to /i/<token>/...
 // on the same origin, and the server says in which mode to run: "live",
 // "preview" (the invite's owner looking at it: nothing is recorded) or "dev"
-// (the template dev server).
+// (the template dev server: sample data, reports printed in its terminal).
 (function () {
   "use strict";
 
@@ -19,6 +19,9 @@
   let mode = null;
   let dodges = 0;
   let sending = Promise.resolve();
+  // What the page's policy blocked so far; shown on the page in dev mode.
+  const blocked = [];
+  let blockedBox = null;
 
   function failure(code, status) {
     const error = new Error("usciamo: " + code);
@@ -77,35 +80,61 @@
     });
   }
 
+  function overlay(styles) {
+    const box = document.createElement("div");
+    Object.assign(box.style, {
+      position: "fixed",
+      zIndex: "2147483647",
+      color: "#ffffff",
+      font: "600 13px/1.3 system-ui, sans-serif",
+      pointerEvents: "none",
+      ...styles,
+    });
+    document.body.append(box);
+    return box;
+  }
+
   // Outside live mode, say so on the page: what happens here is not recorded.
   function showModePill(text) {
-    const pill = document.createElement("div");
-    pill.textContent = text;
-    pill.setAttribute("role", "status");
-    Object.assign(pill.style, {
-      position: "fixed",
+    const pill = overlay({
       left: "50%",
       bottom: "12px",
       transform: "translateX(-50%)",
-      zIndex: "2147483647",
       padding: "6px 14px",
       borderRadius: "999px",
       background: "rgba(61, 35, 53, 0.92)",
-      color: "#ffffff",
-      font: "600 13px/1.3 system-ui, sans-serif",
       whiteSpace: "nowrap",
-      pointerEvents: "none",
     });
-    document.body.append(pill);
+    pill.textContent = text;
+    pill.setAttribute("role", "status");
   }
+
+  // In dev mode, what the policy refused is put in front of the author: on a
+  // recipient's phone the same thing would simply not work, with no notice.
+  function showBlocked() {
+    if (mode !== "dev" || blocked.length === 0) return;
+    if (!blockedBox) {
+      blockedBox = overlay({ top: "0", left: "0", right: "0", padding: "10px 14px", background: "#b91c1c" });
+      blockedBox.setAttribute("role", "alert");
+    }
+    blockedBox.textContent = "Bloccato dalla policy della pagina: " + blocked.join("; ");
+  }
+
+  document.addEventListener("securitypolicyviolation", (event) => {
+    blocked.push(`${event.blockedURI || "inline"} (${event.effectiveDirective})`);
+    showBlocked();
+  });
 
   // The invite data. Safe to call more than once: the request is made once.
   function ready() {
     if (!loading) {
       loading = call("GET", "/data").then((data) => {
         mode = data.mode;
-        if (mode === "live") onceShown(() => reportSeen(0));
-        else if (mode === "preview") showModePill("Anteprima: non viene registrato nulla");
+        // The owner's own visit reports nothing; the dev server wants it all.
+        if (mode !== "preview") onceShown(() => reportSeen(0));
+        if (mode === "preview") showModePill("Anteprima: non viene registrato nulla");
+        if (mode === "dev") showModePill("Sviluppo: dati di esempio");
+        showBlocked();
         return data.invite;
       });
     }
@@ -116,7 +145,7 @@
   function track(event) {
     if (event !== "no_attempt") return;
     dodges += 1;
-    if (mode === "live") call("POST", "/dodge", { count: dodges }).catch(() => {});
+    if (mode !== "preview") call("POST", "/dodge", { count: dodges }).catch(() => {});
   }
 
   // Sends the answer; rejects with an Error whose .code says why. In preview
