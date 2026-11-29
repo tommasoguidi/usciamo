@@ -52,6 +52,7 @@ authors = ["your name or handle"]
 [features]
 answers = ["yes", "no"]         # answers the template can send: yes and no always, maybe optional
 no_gag_limit = 5                # dodges before the No gives in, 0 = no gag (max 10)
+gendered_copy = false           # true if some words follow the recipient's gender, see Content rules
 
 [[credits]]                     # one entry per third-party asset you bundle
 name = "Caveat"
@@ -102,6 +103,7 @@ there is one, or with built-in sample data, and `answer()` logs to the console.
 ```json
 {
   "recipient": "Giulia",
+  "recipient_gender": "f",
   "sender": "Ale",
   "message": "Ho una domanda per te.",
   "slots": [
@@ -123,9 +125,16 @@ there is one, or with built-in sample data, and `answer()` logs to the console.
 
 `no_gag.limit` is the template's own `no_gag_limit`; `no_gag.enabled` is false
 when that limit is 0 or the creator turned the gag off for a sincere ask.
-`message`, `note`, `address`, `time` and `label` may be empty or null. `slots`
-and `options` may be empty lists. `previous_answer` holds the stored answer
-when the recipient comes back, so the template can offer to change it.
+`recipient_gender` is `"f"`, `"m"` or null: the creator is asked only when the
+manifest says `gendered_copy = true`, and may still leave it unsaid.
+`message`, `note`, `address`, `time` and `label` may be null. `slots` and
+`options` may be empty lists. `previous_answer` holds the stored answer (the
+shape below) when the recipient comes back, so the template can offer to
+change it.
+
+What to design for: at most 6 slots and 6 options; `recipient` and `sender` up
+to 40 characters, `message` 300, a slot's `label` 30, an option's `title` 80,
+`note` 140 and `address` 120.
 
 ### Answer
 
@@ -154,6 +163,11 @@ has any. `custom_*` take at most 200 characters, `note` at most 500.
   `usciamo.track("no_attempt")` and send the total in `no_attempts`.
 - **Nothing hardcoded about people.** Names, dates and places come from the
   invite data. Insert them as text (`textContent`), never as HTML.
+- **Gender only from the data.** Italian declines words like "sicura" and
+  "sicuro". A template whose copy does so sets `gendered_copy = true` and
+  writes each such line three ways: for `"f"`, for `"m"`, and a neutral one
+  ("davvero?") for null. A template that leaves the flag off never receives a
+  gender, so its copy must be neutral throughout.
 - **Phones first.** It must work from 320 px wide, with touch, mouse and keyboard.
 - **Accessible.** Real `<button>`s and `<label>`s, visible focus, text contrast
   of at least 4.5:1, and `prefers-reduced-motion` respected.

@@ -5,10 +5,11 @@ slug = "starter"
 name = "Starter"
 description = "Il punto di partenza per un nuovo template: una card, un sì, un no, una scelta."
 tone = "dolce"
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT"
 authors = ["usciamo"]
 
 [features]
 answers = ["yes", "no"]
 no_gag_limit = 4    # main.js has a line of copy for each dodge
+gendered_copy = true    # "Sicura?" / "Sicuro?" in main.js, with a neutral fallback

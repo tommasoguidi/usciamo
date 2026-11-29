@@ -2,7 +2,13 @@
 // `usciamo-admin templates new <slug>` and make it yours. The rules every
 // template follows are in templates/README.md.
 
-const NO_LABELS = ["No", "Sicura?", "Pensaci bene", "Ultima occasione"];
+// One line of this copy follows the recipient's gender, so the manifest sets
+// gendered_copy and the line also has a neutral form for when none is given.
+const SURE = { f: "Sicura?", m: "Sicuro?" };
+
+function noLabels() {
+  return ["No", SURE[invite.recipient_gender] ?? "Davvero?", "Pensaci bene", "Ultima occasione"];
+}
 
 let invite;
 let noAttempts = 0;
@@ -104,8 +110,9 @@ function onNo() {
     noAttempts += 1;
     usciamo.track("no_attempt");
     document.documentElement.style.setProperty("--n", noAttempts);
+    const labels = noLabels();
     $("#no").textContent =
-      noAttempts >= gag.limit ? "No, davvero" : NO_LABELS[Math.min(noAttempts, NO_LABELS.length - 1)];
+      noAttempts >= gag.limit ? "No, davvero" : labels[Math.min(noAttempts, labels.length - 1)];
     return;
   }
   send({ answer: "no", slot_id: null, custom_slot: null, option_id: null, custom_option: null, note: null });

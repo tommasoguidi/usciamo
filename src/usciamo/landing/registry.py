@@ -76,6 +76,7 @@ class TemplateInfo:
     authors: tuple[str, ...]
     answers: tuple[str, ...]
     no_gag_limit: int  # 0 = the No works at once
+    gendered_copy: bool  # the copy declines words by the recipient's gender
     credits: tuple[Credit, ...]
     path: Path
 
@@ -141,6 +142,8 @@ def _check_manifest(data: dict, folder: Path) -> list[str]:
     limit = features.get("no_gag_limit", 0)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= MAX_NO_GAG_LIMIT:
         problems.append(f"features.no_gag_limit: a whole number from 0 (no gag) to {MAX_NO_GAG_LIMIT}")
+    if not isinstance(features.get("gendered_copy", False), bool):
+        problems.append("features.gendered_copy: true or false")
 
     credits = data.get("credits", [])
     if not isinstance(credits, list):
@@ -217,6 +220,7 @@ def load(folder: Path) -> TemplateInfo:
         authors=tuple(data["authors"]),
         answers=tuple(features.get("answers", ["yes", "no"])),
         no_gag_limit=features.get("no_gag_limit", 0),
+        gendered_copy=features.get("gendered_copy", False),
         credits=tuple(Credit(**c) for c in data.get("credits", [])),
         path=folder,
     )

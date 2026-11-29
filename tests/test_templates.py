@@ -44,6 +44,7 @@ def test_starter_is_hidden_from_creators():
     assert "starter" not in registry.discover([TEMPLATES_DIR])
     info = registry.discover([TEMPLATES_DIR], include_hidden=True)["starter"]
     assert info.hidden and info.answers == ("yes", "no") and info.no_gag_limit == 4
+    assert info.gendered_copy
 
 
 def test_copy_of_the_starter_loads(tpl):
@@ -52,18 +53,24 @@ def test_copy_of_the_starter_loads(tpl):
     assert registry.discover([tpl.parent]) == {"sample": info}
 
 
+def test_gendered_copy_is_off_unless_declared(tpl):
+    set_manifest(tpl, "gendered_copy = true", "")
+    assert not registry.load(tpl).gendered_copy
+
+
 @pytest.mark.parametrize(
     "old, new, problem",
     [
         ('slug = "sample"', 'slug = "other"', "slug: must match"),
         ("schema = 1", "schema = 2", "schema: must be 1"),
         ('tone = "dolce"', 'tone = "piccante"', "tone: one of"),
-        ('version = "0.1.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
+        ('version = "0.2.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
         ('answers = ["yes", "no"]', 'answers = ["yes"]', "must include both yes and no"),
         ('answers = ["yes", "no"]', 'answers = ["yes", "no", "boh"]', "features.answers"),
         ('authors = ["usciamo"]', "authors = []", "authors:"),
         ("no_gag_limit = 4", "no_gag_limit = 11", "features.no_gag_limit"),
         ("no_gag_limit = 4", "no_gag_limit = true", "features.no_gag_limit"),
+        ("gendered_copy = true", 'gendered_copy = "f"', "features.gendered_copy"),
     ],
 )
 def test_manifest_rules(tpl, old, new, problem):
