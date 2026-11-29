@@ -100,20 +100,21 @@ bundle changes. The template is then the whole page: there is no frame around
 it, and nothing is injected into your HTML.
 
 A Content-Security-Policy applies to it: scripts, styles, images and fonts load
-only from your bundle, and nothing else on the network is reachable. In
-practice: no inline `<script>` and no `onclick=` attributes (put your code in
-`.js` files), no assets from other sites. Inline styles are allowed.
+only from your bundle, and no other site can be reached. In practice: no inline
+`<script>` and no `onclick=` attributes (put your code in `.js` files), no
+assets from other sites. Inline styles are allowed.
 
 Two details of being the whole page. The tab shows your `<title>`. And unless
 you declare an icon the browser asks the server for one: ship your own, or
 write `<link rel="icon" href="data:,">` as the starter does.
 
-Your code is not isolated from the app by the browser: it is reviewed, and it
-runs under that policy. So that isolation can be added later without rewriting
-templates, behave as if it were already there: keep state in memory (no
-cookies, no `localStorage`), make no requests of your own, open no windows. The
-only way in or out is the SDK, and the server validates what a template sends
-before storing it.
+Your code is not isolated from the app by the browser. It runs on the app's
+own address, and the policy keeps it away from other sites, not from the app
+itself: what stands between a template and the app is the review of its code.
+So that isolation can be added later without rewriting templates, behave as if
+it were already there: keep state in memory (no cookies, no `localStorage`),
+make no requests of your own, open no windows. The only way in or out is the
+SDK, and the server validates what a template sends before storing it.
 
 ### The SDK
 

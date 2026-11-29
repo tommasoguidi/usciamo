@@ -20,8 +20,8 @@ next. [Features](#features) lists what is there and what is coming.
 
 For the person you invite:
 
-1. **A link arrives**, in whatever chat the two of you already use. Its preview
-   says there is an invite for them, never what the question is.
+1. **A link arrives**, in whatever chat the two of you already use. It shows no
+   preview there: nothing gives the question away before they open it.
 2. **It opens a little interactive page.** No account, no app to install.
    Depending on the template the page is a note passed in class, a pleading
    meme or a formal card, and the No button may run away a few times before it
@@ -68,8 +68,6 @@ On the way, roughly in this order:
 - [ ] The first three templates: Bigliettino (the note passed in class),
       Pookie (meme-sweet, with a growing Yes) and Elegante (a formal RSVP, no
       gag).
-- [ ] Place search on OpenStreetMap data, to fill in a place's name and
-      address.
 - [ ] A song for the invite: a 30-second preview found by search, played on
       the recipient's page.
 - [ ] Web Push notifications ("opened", "answered") and an installable panel.
