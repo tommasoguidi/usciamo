@@ -42,11 +42,18 @@ def test_every_template_in_the_repo_is_valid():
 
 def test_the_templates_offered_to_creators():
     offered = registry.discover([TEMPLATES_DIR])
-    assert set(offered) == {"bigliettino"}
-    bigliettino = offered["bigliettino"]
-    assert (bigliettino.tone, bigliettino.answers, bigliettino.no_gag_limit) == ("scherzoso", ("yes", "no"), 5)
-    assert not bigliettino.gendered_copy and bigliettino.song and bigliettino.preview
-    assert {credit.name for credit in bigliettino.credits} == {"Caveat", "Patrick Hand"}
+    assert set(offered) == {"bigliettino", "elegante", "pookie"}
+    features = {
+        slug: (t.tone, t.answers, t.no_gag_limit, t.gendered_copy, sorted(credit.name for credit in t.credits))
+        for slug, t in offered.items()
+    }
+    assert features == {
+        "bigliettino": ("scherzoso", ("yes", "no"), 5, False, ["Caveat", "Patrick Hand"]),
+        "pookie": ("dolce", ("yes", "no"), 5, True, ["Fredoka"]),
+        "elegante": ("formale", ("yes", "no", "maybe"), 0, False, ["Cormorant Garamond", "Pinyon Script"]),
+    }
+    # All three have a place for the song's player and a picture for the picker.
+    assert all(t.song and t.preview for t in offered.values())
 
 
 def test_bundled_fonts_come_with_their_license():

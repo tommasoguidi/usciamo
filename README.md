@@ -5,16 +5,19 @@ app for asking exactly that, with a bit of theatre: you build a date invitation,
 send the link yourself, and the other person answers on a playful interactive
 page.
 
-<!-- TODO(media): hero GIF of a recipient answering an invite, one screenshot per
-     template and one of the creator panel. To be added once the first three
-     templates ship (phase 3). Suggested location: docs/media/. -->
-> 📸 Screenshots and a short GIF will land here together with the first three
-> templates.
+<p align="center">
+  <img src="templates/bigliettino/preview.webp" width="250" alt="Bigliettino: a note on squared paper that asks 'Ti va di uscire con me?', with boxes to tick for sì and no, and a crossed-out forse">
+  <img src="templates/pookie/preview.webp" width="250" alt="Pookie: a smiling pink heart above 'Giulia, vuoi uscire con me?', a pink Sì button and a white No">
+  <img src="templates/elegante/preview.webp" width="250" alt="Elegante: a cream envelope closed with a wax seal, 'Riservato a Giulia' in script above it">
+</p>
 
-**Status: early, work in progress.** An invite can be built, sent and answered
-end to end, and the creator's list follows it. What is missing is the look: for
-now the only template is the bare starter, and the first three real ones come
-next. [Features](#features) lists what is there and what is coming.
+<!-- TODO(media): a hero GIF of a recipient answering an invite, and a
+     screenshot of the creator's panel. Suggested location: docs/media/. -->
+
+**Status: early, and usable.** An invite can be built, sent and answered end to
+end, with three templates to choose from (above: Bigliettino, Pookie,
+Elegante), and the creator's list follows it. [Features](#features) lists what
+is there and what is coming.
 
 ## How it works
 
@@ -36,8 +39,8 @@ tone), then a link to send by hand. Your panel shows whether the invite has
 been opened, the answer, the chosen date and place, and how many times the No
 was dodged.
 
-This is the experience the project is building towards; the next section says
-how far it has come.
+All of this works today; the next section lists it piece by piece, with what
+is still to come.
 
 ## Features
 
@@ -64,14 +67,16 @@ Working today:
       the link shows no preview, so nothing spoils the question. The creator
       can preview an invite, also before publishing, without anything being
       recorded.
+- [x] Three templates: Bigliettino (the note passed in class, with a "no" box
+      that runs from the pen), Pookie (a little heart that pleads while the
+      Yes grows) and Elegante (a formal card in its envelope, answered with
+      pleasure, maybe or regretfully no, and no gag).
 
 On the way, roughly in this order:
 
-- [ ] The first three templates: Bigliettino (the note passed in class),
-      Pookie (meme-sweet, with a growing Yes) and Elegante (a formal RSVP, no
-      gag).
 - [ ] A song for the invite: a 30-second preview found by search, played on
-      the recipient's page.
+      the recipient's page. The templates already have its player; what is
+      missing is the search in the wizard.
 - [ ] Web Push notifications ("opened", "answered") and an installable panel.
 - [ ] CI validation of template pull requests, and a local MCP server for
       writing templates with an AI assistant.
@@ -124,9 +129,10 @@ The rules in short:
 - phones first, accessible, and only fonts and images you are allowed to share,
   credited in the manifest.
 
-The spec is still a draft: everything in it works today, and small changes are
-possible until `schema = 1` is declared stable, once the first three templates
-have been written against it. Feedback on the spec is as welcome as templates.
+The spec is still a draft: everything in it works today, and the three
+templates in the repository are written against it. Small changes are possible
+until `schema = 1` is declared stable, which waits for a round of checks on
+real phones. Feedback on the spec is as welcome as templates.
 
 Templates you would rather keep to yourself can live outside the repository,
 in any folder listed in `EXTRA_TEMPLATES_DIRS`: they work on your instance only.
@@ -190,9 +196,9 @@ uv run pytest
 uv run --with playwright pytest tests/browser   # optional: the templates in a real Chrome
 ```
 
-Until the first templates ship, set `OFFER_HIDDEN_TEMPLATES=true` in `.env` to
-find the starter in the wizard's style step: without a template an invite
-cannot be published.
+Set `OFFER_HIDDEN_TEMPLATES=true` in `.env` to find the starter too in the
+wizard's style step, next to the real templates: handy when working on the
+contract itself.
 
 The stack is FastAPI, Jinja2, Tailwind and SQLAlchemy on SQLite, with a small
 scheduler container for the nightly jobs. Where things are:

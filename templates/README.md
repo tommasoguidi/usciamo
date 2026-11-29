@@ -5,10 +5,10 @@ link, with its look, its jokes and its flow. Templates are self-contained static
 bundles, independent of each other and of the app, so anyone can add one
 without touching the app's code.
 
-> **Status: draft, and working.** Everything below is what the app does today:
-> the starter runs end to end. Small changes are still possible until
-> `schema = 1` is declared stable, which will happen once the first three real
-> templates have been written against it.
+> **Status: draft, and working.** Everything below is what the app does today,
+> and the three templates in this folder are written against it. Small changes
+> are still possible until `schema = 1` is declared stable, which waits for a
+> round of checks on real phones.
 
 ## Layout
 

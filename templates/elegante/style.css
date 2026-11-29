@@ -1,0 +1,291 @@
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("fonts/cormorant-garamond.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("fonts/cormorant-garamond-italic.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pinyon Script";
+  src: url("fonts/pinyon-script.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --room: #efe2e0;
+  --paper: #fbf7f0;
+  --ink: #3b2a2f;
+  --quiet: #6b5a5f;
+  --wine: #8c1d3f;
+  --gold: #c8a97e;
+  --hair: #eadfd3;
+  --serif: "Cormorant Garamond", Georgia, serif;
+  --hand: "Pinyon Script", "Cormorant Garamond", cursive;
+}
+
+* { box-sizing: border-box; }
+/* Many things here set their own display: hidden must still mean hidden. */
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  /* The visible height on phones, where 100vh also counts the browser's bars. */
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 350px);
+  place-content: center;
+  gap: 18px;
+  /* Room at the bottom for the label the SDK shows in a preview. */
+  padding: 28px 20px 64px;
+  background: var(--room);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+p, h1, h2 { margin: 0; }
+h1, h2 { font-weight: 400; }
+h1:focus, h2:focus { outline: none; }
+
+/* Kept out of sight, not out of the page: the dividers' heart is drawn from it. */
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.over {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+.script { font-family: var(--hand); color: var(--wine); line-height: 1.15; }
+.name { font-size: 3.6rem; }
+.title { font-size: 3.4rem; }
+.title-big { font-size: 3.8rem; }
+
+/* --- The envelope --- */
+
+#envelope { display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; }
+.addressee { width: 100%; }
+.letter { position: relative; width: min(320px, 100%); filter: drop-shadow(0 14px 22px rgba(90, 40, 55, 0.18)); }
+.letter > svg { display: block; width: 100%; height: auto; }
+/* The wax seal, on the tip of the flap. */
+.seal {
+  position: absolute;
+  left: 38%;
+  top: 40%;
+  width: 24%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 48% 52% 50% 46% / 50% 46% 54% 50%;
+  background: radial-gradient(circle at 35% 30%, #b8325c, #8c1d3f 60%, #6a1430);
+  box-shadow: 0 3px 8px rgba(80, 20, 40, 0.35);
+}
+.seal > span {
+  width: 71%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid rgba(240, 190, 205, 0.55);
+  border-radius: 50%;
+}
+.seal svg { width: 48%; }
+.from { font-style: italic; color: var(--quiet); }
+
+/* --- Buttons --- */
+
+.btn {
+  min-height: 48px;
+  padding: 6px 18px;
+  border: 1px solid var(--wine);
+  border-radius: 0;
+  background: none;
+  font-family: var(--serif);
+  color: var(--wine);
+  cursor: pointer;
+  /* No wait for a second tap: a tap is a tap. */
+  touch-action: manipulation;
+}
+.btn:focus-visible, .link:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn-outline, .btn-full {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.btn-outline { padding: 6px 32px; }
+.btn-full { width: 100%; background: var(--wine); color: var(--paper); }
+.btn-quiet { min-height: 46px; padding: 6px 8px; font-size: 1.06rem; font-style: italic; }
+
+.link {
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.06rem;
+  color: var(--wine);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* --- The card: cream paper with a double gold line --- */
+
+.paper { padding: 10px; background: var(--paper); box-shadow: 0 16px 34px rgba(90, 40, 55, 0.16); }
+.frame { padding: 4px; border: 1px solid var(--gold); }
+.inner {
+  padding: 24px 18px 18px;
+  border: 1px solid var(--gold);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.roomy { padding: 40px 20px 26px; }
+.inner .name { width: 100%; font-size: 3.2rem; }
+
+.rule { display: flex; align-items: center; gap: 10px; margin: 8px 0 14px; }
+.rule span { width: 56px; height: 1px; background: var(--gold); }
+.rule svg { width: 14px; height: 14px; fill: var(--gold); }
+
+.message { font-size: 1.3rem; font-style: italic; line-height: 1.35; }
+.signed { width: 100%; margin-top: 4px; font-size: 2rem; text-align: right; }
+
+form { width: 100%; display: flex; flex-direction: column; text-align: left; }
+fieldset { min-width: 0; margin: 18px 0 0; padding: 0; border: 0; }
+legend { display: block; width: 100%; padding: 0; text-align: center; }
+form > label.over { margin-top: 20px; text-align: center; }
+
+.rows { display: flex; flex-direction: column; margin-top: 4px; }
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--hair);
+  cursor: pointer;
+}
+/* The real radio covers its row, invisible: tapped, focused and read out as
+   a radio. */
+.row input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ring {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 6px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--wine);
+  border-radius: 50%;
+}
+.row input:checked + .ring::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--wine); }
+.row input:focus-visible + .ring { outline: 2px solid var(--wine); outline-offset: 3px; }
+.row .text { flex: 1; min-width: 0; }
+.row small { display: block; font-size: 1rem; font-style: italic; line-height: 1.3; color: var(--quiet); }
+
+.custom, textarea {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 0;
+  background: #fffdf9;
+  font: inherit;
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+textarea { margin-top: 8px; resize: none; }
+/* The line for one's own proposal opens when its row is chosen, above the
+   radio that covers the row, or it could not be typed in. */
+.row .custom { position: relative; z-index: 1; display: none; margin-top: 8px; }
+.row input:checked ~ .text .custom { display: block; }
+.custom:focus, textarea:focus { outline: 2px solid var(--wine); outline-offset: 1px; }
+::placeholder { color: var(--quiet); opacity: 1; font-style: italic; }
+
+.answers { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.error { margin-top: 8px; font-size: 1.05rem; font-style: italic; text-align: center; color: var(--wine); }
+.error:empty { display: none; }
+
+/* --- The endings --- */
+
+.when { font-size: 1.6rem; font-weight: 500; line-height: 1.25; }
+.what { margin-top: 6px; font-size: 1.3rem; font-style: italic; }
+.when:empty, .what:empty, .count:empty { display: none; }
+.count { margin-top: 22px; }
+.lead { margin-top: 10px; font-size: 1.3rem; font-style: italic; line-height: 1.4; }
+.aside { margin-top: 24px; font-size: 1.1rem; font-style: italic; color: var(--quiet); }
+#unsure form { margin-top: 22px; gap: 0; }
+#unsure .btn-full { margin-top: 14px; }
+
+/* --- The song's player: a line of small print above the paper. The SDK
+   writes the pieces, see templates/README.md. --- */
+
+.song {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 10px 12px 10px 16px;
+  border-top: 1px solid var(--gold);
+  border-bottom: 1px solid var(--gold);
+  font-size: 1rem;
+  line-height: 1.25;
+}
+/* A long title keeps to two lines and a long artist to one. */
+.usciamo-song-title { grid-area: 1 / 1; max-height: 2.5em; overflow: hidden; font-size: 1.15rem; font-style: italic; }
+.usciamo-song-title::before { content: "♪ "; font-style: normal; }
+.usciamo-song-artist { grid-area: 2 / 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--quiet); }
+.usciamo-song-toggle {
+  grid-area: 1 / 2 / span 2;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid var(--wine);
+  border-radius: 0;
+  background: none;
+  font-family: var(--serif);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--wine);
+  cursor: pointer;
+}
+.song[data-state="playing"] .usciamo-song-toggle { background: var(--wine); color: var(--paper); }
+.usciamo-song-toggle:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
+.usciamo-song-link, .usciamo-song-credit { grid-column: 1 / -1; font-size: 0.9rem; }
+.usciamo-song-link { margin-top: 4px; color: var(--wine); }
+.usciamo-song-credit { font-style: italic; color: var(--quiet); }
+
+@media (max-width: 359px) {
+  body { padding-left: 14px; padding-right: 14px; font-size: 1.15rem; }
+  .inner { padding-left: 12px; padding-right: 12px; }
+  .name, .inner .name { font-size: 2.8rem; }
+  .title { font-size: 2.9rem; }
+  .btn-outline, .btn-full { letter-spacing: 0.16em; }
+  .btn-quiet { font-size: 0.98rem; }
+}

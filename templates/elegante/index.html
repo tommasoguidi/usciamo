@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un invito</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/cormorant-garamond.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/pinyon-script.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="/sdk/v1/usciamo.js"></script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<!-- The small heart of the dividers, drawn once here and used below. -->
+<svg class="defs" aria-hidden="true">
+  <symbol id="heart" viewBox="0 0 24 24">
+    <path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>
+  </symbol>
+</svg>
+
+<!-- The song's player: filled and shown by the SDK when the invite has a song. -->
+<div class="song" data-usciamo-song hidden></div>
+
+<!-- Hidden until main.js knows what to show. -->
+<main hidden>
+
+  <section id="envelope" data-screen>
+    <div class="addressee">
+      <p class="over">Riservato a</p>
+      <h1 tabindex="-1" class="script name" data-fit="2" data-recipient></h1>
+    </div>
+    <div class="letter" aria-hidden="true">
+      <svg viewBox="0 0 320 214">
+        <rect x="0.5" y="0.5" width="319" height="213" fill="#fbf7f0" stroke="#d9c7b8"/>
+        <path d="M0.5 213.5 L136 100" fill="none" stroke="#e6d8ca"/>
+        <path d="M319.5 213.5 L184 100" fill="none" stroke="#e6d8ca"/>
+        <path d="M0.5 0.5 L160 124 L319.5 0.5 Z" fill="#f5ede1" stroke="#d9c7b8" stroke-linejoin="round"/>
+      </svg>
+      <span class="seal"><span><svg viewBox="0 0 24 24" fill="none" stroke="#f0bccb" stroke-width="1.5" stroke-linejoin="round"><use href="#heart"/></svg></span></span>
+    </div>
+    <p class="from">da parte di <span data-sender></span></p>
+    <button type="button" id="open" class="btn btn-outline">Apri la busta</button>
+  </section>
+
+  <section id="card" data-screen hidden>
+    <div class="paper"><div class="frame"><div class="inner">
+      <p class="over">Un invito per</p>
+      <h1 tabindex="-1" class="script name" data-fit="2" data-recipient></h1>
+      <div class="rule" aria-hidden="true"><span></span><svg><use href="#heart"/></svg><span></span></div>
+      <p class="message" id="message"></p>
+      <p class="script signed" id="signed" data-fit="2" data-sender></p>
+      <form id="rsvp" novalidate>
+        <fieldset id="slots">
+          <legend class="over">Il giorno</legend>
+          <div class="rows"></div>
+        </fieldset>
+        <fieldset id="options">
+          <legend class="over" id="options-legend">Il luogo</legend>
+          <div class="rows"></div>
+        </fieldset>
+        <label class="over" for="note">Due righe per <span data-sender></span>, se vuoi</label>
+        <textarea id="note" maxlength="500" rows="2"></textarea>
+        <div class="answers">
+          <button type="submit" class="btn btn-full">Con piacere</button>
+          <div class="pair">
+            <button type="button" id="maybe" class="btn btn-quiet">Forse, scrivimi</button>
+            <button type="button" id="decline" class="btn btn-quiet">Purtroppo no</button>
+          </div>
+        </div>
+        <p class="error" id="card-error" role="alert"></p>
+      </form>
+    </div></div></div>
+  </section>
+
+  <section id="done" data-screen hidden>
+    <div class="paper"><div class="frame"><div class="inner roomy">
+      <p class="over">Risposta inviata</p>
+      <h2 tabindex="-1" class="script title">Ci vediamo</h2>
+      <div class="rule" aria-hidden="true"><span></span><svg><use href="#heart"/></svg><span></span></div>
+      <p class="when" data-when></p>
+      <p class="what" data-what></p>
+      <p class="over count" id="countdown"></p>
+      <p class="aside"><span data-sender></span> riceverà la tua risposta.</p>
+      <button type="button" class="link" data-change>Modifica la risposta</button>
+    </div></div></div>
+  </section>
+
+  <!-- A yes that proposes another date or place is not settled yet. -->
+  <section id="proposed" data-screen hidden>
+    <div class="paper"><div class="frame"><div class="inner roomy">
+      <p class="over">Proposta inviata</p>
+      <h2 tabindex="-1" class="script title">La tua idea</h2>
+      <div class="rule" aria-hidden="true"><span></span><svg><use href="#heart"/></svg><span></span></div>
+      <p class="when" data-when></p>
+      <p class="what" data-what></p>
+      <p class="aside">Ora la parola passa a <span data-sender></span>.</p>
+      <button type="button" class="link" data-change>Modifica la risposta</button>
+    </div></div></div>
+  </section>
+
+  <section id="unsure" data-screen hidden>
+    <div class="paper"><div class="frame"><div class="inner roomy">
+      <h2 tabindex="-1" class="script title">Nessun problema</h2>
+      <p class="lead">Lascia due righe a <span data-sender></span>: un giorno che ti va meglio, o un'idea diversa.</p>
+      <form id="unsure-form" novalidate>
+        <label class="over" for="unsure-note">Il tuo messaggio</label>
+        <textarea id="unsure-note" maxlength="500" rows="4" placeholder="Per esempio: la settimana prossima ho più tempo"></textarea>
+        <button type="submit" class="btn btn-full">Invia</button>
+        <p class="error" id="unsure-error" role="alert"></p>
+      </form>
+      <button type="button" class="link" id="back-to-card">Torna all'invito</button>
+    </div></div></div>
+  </section>
+
+  <section id="noted" data-screen hidden>
+    <div class="paper"><div class="frame"><div class="inner roomy">
+      <p class="over">Messaggio inviato</p>
+      <h2 tabindex="-1" class="script title">Forse</h2>
+      <div class="rule" aria-hidden="true"><span></span><svg><use href="#heart"/></svg><span></span></div>
+      <p class="what quote" data-note></p>
+      <p class="aside"><span data-sender></span> riceverà la tua risposta.</p>
+      <button type="button" class="link" data-change>Modifica la risposta</button>
+    </div></div></div>
+  </section>
+
+  <section id="declined" data-screen hidden>
+    <div class="paper"><div class="frame"><div class="inner roomy">
+      <h2 tabindex="-1" class="script title title-big">Grazie</h2>
+      <p class="lead">per aver risposto con sincerità, <span data-recipient></span>.</p>
+      <div class="rule" aria-hidden="true"><span></span><svg><use href="#heart"/></svg><span></span></div>
+      <p class="aside"><span data-sender></span> riceverà la tua risposta.</p>
+      <button type="button" class="link" data-change>Modifica la risposta</button>
+    </div></div></div>
+  </section>
+
+  <section id="unavailable" data-screen hidden>
+    <div class="paper"><div class="frame"><div class="inner roomy">
+      <h2 tabindex="-1" class="script title">Spiacenti</h2>
+      <p class="lead">Dietro questo indirizzo non c'è alcun invito. Controlla il link, o chiedi a chi te l'ha mandato.</p>
+    </div></div></div>
+  </section>
+
+</main>
+</body>
+</html>

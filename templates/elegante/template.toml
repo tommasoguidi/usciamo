@@ -1,0 +1,25 @@
+# Elegante: a formal invitation in its envelope, answered like an RSVP. No gag.
+schema = 1
+slug = "elegante"
+name = "Elegante"
+description = "Un invito formale nella sua busta, con ceralacca: con piacere, forse, purtroppo no."
+tone = "formale"
+version = "0.9.0"
+license = "MIT"
+authors = ["usciamo"]
+
+[features]
+answers = ["yes", "no", "maybe"]
+no_gag_limit = 0    # a sincere ask: the no works at once
+song = true
+
+# The fonts in fonts/, cut down to Latin; their licenses are next to them.
+[[credits]]
+name = "Cormorant Garamond"
+license = "OFL-1.1"
+source = "https://github.com/CatharsisFonts/Cormorant"
+
+[[credits]]
+name = "Pinyon Script"
+license = "OFL-1.1"
+source = "https://github.com/SorkinType/Pinyon"
