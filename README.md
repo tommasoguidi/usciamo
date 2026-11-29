@@ -56,7 +56,9 @@ Working today:
       tap, with a time or a named moment such as "aperitivo"), where or what,
       style. Publishing gives the link, with copy and share.
 - [x] Invite list with its statuses (draft, sent, seen, answered) and views,
-      the invite's page with the answer, duplicate, archive and delete.
+      the invite's page with the answer, duplicate, archive and delete. When
+      the recipient proposes another date or place, the invite waits for the
+      creator to agree.
 - [x] The recipient's page: the link opens the chosen template, and "seen",
       the dodges of the No and the answer reach the creator's list. In a chat
       the link shows no preview, so nothing spoils the question. The creator

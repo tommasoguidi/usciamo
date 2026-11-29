@@ -133,11 +133,15 @@ class Invite(Base):
 
     @property
     def status(self) -> str:
-        """draft, sent, seen, or the answer itself (yes, no, maybe). Derived
-        from what happened, never stored; archiving is a separate flag."""
+        """draft, sent, seen, proposal (a yes that proposes another date or
+        place and waits for the creator), or the answer itself (yes, no,
+        maybe). Derived from what happened, never stored; archiving is a
+        separate flag."""
         if self.published_at is None:
             return "draft"
         if self.response is not None:
+            if self.response.pending:
+                return "proposal"
             return self.response.answer
         if self.first_opened_at is not None:
             return "seen"
@@ -191,8 +195,21 @@ class InviteResponse(Base):
     option_id = Column(Integer, ForeignKey("invite_options.id", ondelete="SET NULL"), nullable=True)
     custom_option = Column(String, nullable=True)
     note = Column(String, nullable=True)
+    # When the creator agreed to what the recipient proposed. Empty again as
+    # soon as the recipient answers anew.
+    accepted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=now_utc_naive, nullable=False)
     updated_at = Column(DateTime, default=now_utc_naive, onupdate=now_utc_naive, nullable=False)
 
     slot = relationship("InviteSlot")
     option = relationship("InviteOption")
+
+    @property
+    def has_proposal(self) -> bool:
+        """A yes that proposes its own date or place instead of picking one."""
+        return self.answer == "yes" and bool(self.custom_slot or self.custom_option)
+
+    @property
+    def pending(self) -> bool:
+        """Nothing is settled yet: the proposal waits for the creator's yes."""
+        return self.has_proposal and self.accepted_at is None

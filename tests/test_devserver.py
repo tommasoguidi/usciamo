@@ -97,7 +97,7 @@ def test_an_accepted_answer_is_there_at_the_next_load(dev):
     dev.post("/i/dev/answer", json={"answer": "yes", "slot_id": "s2", "custom_option": "una pizza", "no_attempts": 3})
     assert dev.get("/i/dev/data").json()["invite"]["previous_answer"] == {
         "answer": "yes", "slot_id": "s2", "custom_slot": None, "option_id": None,
-        "custom_option": "una pizza", "note": None, "no_attempts": 3,
+        "custom_option": "una pizza", "note": None, "no_attempts": 3, "pending": True,
     }
     # A refused answer leaves the stored one alone.
     dev.post("/i/dev/answer", json={"answer": "forse"})

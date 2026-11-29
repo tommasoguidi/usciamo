@@ -400,6 +400,22 @@ def invite_page(
     )
 
 
+@router.post("/invites/{invite_id}/accept")
+def accept_proposal(
+    db: Session = Depends(get_db),
+    invite: Invite = Depends(owned_invite),
+    user: User = Depends(require_user),
+):
+    """The creator says yes to the date or place the recipient proposed."""
+    try:
+        invites.accept_proposal(invite)
+        db.commit()
+    except InviteError:
+        # Nothing to accept (any more): the page shows how things stand.
+        db.rollback()
+    return _to(invite)
+
+
 @router.post("/invites/{invite_id}/duplicate")
 def duplicate_invite(
     db: Session = Depends(get_db),

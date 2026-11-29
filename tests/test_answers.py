@@ -282,10 +282,11 @@ def test_an_answer_reaches_the_creators_panel(client, db):
         },
     )
     assert resp.status_code == 204
-    assert state(db, invite) == ("yes", 3)
+    # She picked one of the dates but proposed her own place: not settled yet.
+    assert state(db, invite) == ("proposal", 3)
     login(client, "alice", "testpass123")
     page = client.get("/").text
-    for text in ("Ha detto sì", "ven 4 dic, 20:30, cena", "Propone: una pizza da me", "“ok, ma offri tu”",
+    for text in ("Ha proposto", "ven 4 dic, 20:30, cena", "Propone: una pizza da me", "“ok, ma offri tu”",
                  "Il no è scappato 3 volte prima del sì."):
         assert text in page, text
 

@@ -4,7 +4,9 @@ It serves one template folder at the same addresses the app uses, with sample
 invite data in place of a real invite and no database. The SDK runs as it does
 live, in "dev" mode: what the page reports is checked by the same rules and
 printed here, and an accepted answer is remembered until the server stops, so
-a reload shows how the template greets someone who already answered.
+a reload shows how the template greets someone who already answered. A yes that
+proposes its own date or place stays pending, as it would until the creator
+agrees: opening /accept plays that part.
 
 The sample is `sample.json` in the template's folder when there is one (the
 "Invite data" shape of templates/README.md), otherwise the spec's own example.
@@ -126,6 +128,14 @@ def create_app(folder: Path) -> FastAPI:
     def open_template():
         return RedirectResponse(start)
 
+    @app.get("/accept")
+    def accept_proposal():
+        """Plays the creator agreeing to a pending proposal, then reopens the template."""
+        if state["answer"] and state["answer"].get("pending"):
+            state["answer"]["pending"] = False
+            say("proposal accepted")
+        return RedirectResponse(start)
+
     @app.get("/t/{slug}/{revision}/{path:path}")
     def template_file(slug: str, revision: str, path: str):
         # Never cached: the next reload must show the file as it is now.
@@ -163,6 +173,9 @@ def create_app(folder: Path) -> FastAPI:
             say(f"answer refused: {e.code}  {json.dumps(body, ensure_ascii=False)}")
             return JSONResponse({"error": e.code}, status_code=422)
         say(f"answer accepted  {json.dumps(body, ensure_ascii=False)}")
+        pending = checked.answer == "yes" and bool(checked.custom_slot or checked.custom_option)
+        if pending:
+            say("it proposes its own date or place: pending until you open /accept")
         state["answer"] = {
             "answer": checked.answer,
             "slot_id": f"s{checked.slot_id}" if checked.slot_id else None,
@@ -171,6 +184,7 @@ def create_app(folder: Path) -> FastAPI:
             "custom_option": checked.custom_option,
             "note": checked.note,
             "no_attempts": checked.no_attempts or 0,
+            "pending": pending,
         }
         return Response(status_code=204)
 

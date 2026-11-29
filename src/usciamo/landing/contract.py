@@ -60,5 +60,7 @@ def invite_data(invite: Invite, template: TemplateInfo) -> dict:
             "custom_option": response.custom_option,
             "note": response.note,
             "no_attempts": invite.no_attempts,
+            # A proposal the creator has not agreed to yet: nothing is settled.
+            "pending": response.pending,
         },
     }

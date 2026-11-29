@@ -43,9 +43,9 @@ ANSWER_KEYS = frozenset(
 # The ways a creator can look at their invites. Each maps to the statuses it
 # shows; archived invites appear in their own view only.
 VIEWS = {
-    "all": ("draft", "sent", "seen", "yes", "no", "maybe"),
+    "all": ("draft", "sent", "seen", "proposal", "yes", "no", "maybe"),
     "waiting": ("sent", "seen"),
-    "answered": ("yes", "no", "maybe"),
+    "answered": ("proposal", "yes", "no", "maybe"),
     "drafts": ("draft",),
 }
 ARCHIVED_VIEW = "archived"
@@ -386,6 +386,8 @@ def record_answer(invite: Invite, template: TemplateInfo, payload: object) -> An
     response.option_id = checked.option_id
     response.custom_option = checked.custom_option
     response.note = checked.note
+    # A new answer is a new question to the creator, whatever they had agreed to.
+    response.accepted_at = None
     invite.response = response
     if checked.no_attempts is not None:
         set_dodges(invite, template, checked.no_attempts)
@@ -393,3 +395,12 @@ def record_answer(invite: Invite, template: TemplateInfo, payload: object) -> An
     # own notice have been lost.
     mark_seen(invite)
     return checked
+
+
+def accept_proposal(invite: Invite) -> None:
+    """The creator agrees to the date or place the recipient proposed: the
+    invite stops waiting and counts as a yes. There is no refusing here: a
+    proposal that does not work is talked over, and the recipient answers anew."""
+    if invite.response is None or not invite.response.pending:
+        raise InviteError("no_proposal")
+    invite.response.accepted_at = now_utc_naive()

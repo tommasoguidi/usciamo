@@ -14,15 +14,17 @@
 {% set icon_btn = "inline-flex items-center justify-center w-9 h-9 rounded-lg border border-line text-muted hover:bg-bg active:bg-line/40 transition-colors" %}
 
 {# An invite's status (Invite.status) as a chip: mint for yes, lavender for
-   seen, peach for sent, grey for a draft, soft red for no. #}
+   seen, peach for sent, grey for a draft, soft red for no, sky for a proposal
+   that waits for the creator. #}
 {% set status_labels = {
-    "draft": "Bozza", "sent": "Inviato", "seen": "Visto",
+    "draft": "Bozza", "sent": "Inviato", "seen": "Visto", "proposal": "Ha proposto",
     "yes": "Ha detto sì", "no": "Ha detto no", "maybe": "Forse",
 } %}
 {% set status_classes = {
     "draft": "bg-[#f3eef1] text-[#5b4a54]",
     "sent": "bg-peach text-orange-800",
     "seen": "bg-lavender text-violet-900",
+    "proposal": "bg-sky-100 text-sky-900",
     "yes": "bg-mint text-green-900",
     "no": "bg-red-50 text-red-800",
     "maybe": "bg-amber-100 text-amber-900",

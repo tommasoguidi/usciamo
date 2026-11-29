@@ -19,10 +19,20 @@
     <section class="{{ ui.card }} p-4 space-y-2.5">
         {% if invite.response %}
         <div>
-            <h2 class="text-base font-extrabold">{{ answers[invite.response.answer] }}</h2>
+            <h2 class="text-base font-extrabold">{{ "Ha detto sì, con una proposta" if invite.response.pending else answers[invite.response.answer] }}</h2>
             <p class="text-sm text-muted">Risposta di {{ invite.response.updated_at | moment_text }}.</p>
         </div>
         {{ inv.answer_box(invite) }}
+        {% if invite.response.pending %}
+        {# The one thing a creator can do about a proposal here. Saying no to it
+           is a conversation, after which the recipient answers again. #}
+        <form method="post" action="/invites/{{ invite.id }}/accept">
+            <button type="submit" class="{{ ui.btn_primary }}">Va bene, è deciso</button>
+        </form>
+        <p class="text-sm text-muted">Se non ti va bene, parlatene: dal link può cambiare la sua risposta.</p>
+        {% elif invite.response.has_proposal %}
+        <p class="text-sm text-muted">Era una sua proposta: l'hai accettata {{ invite.response.accepted_at | moment_text }}.</p>
+        {% endif %}
         {% else %}
         <h2 class="text-base font-extrabold">In attesa</h2>
         {{ inv.waiting(invite) }}

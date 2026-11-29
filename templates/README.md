@@ -39,7 +39,9 @@ app would, with sample data in place of a real invite and no database. What the
 page reports (seen, each dodge, the answer) is checked by the app's own rules
 and printed in the terminal, and an accepted answer is kept until you stop the
 server, so a reload shows how your template greets someone who already
-answered. Anything the page's policy blocks is shown in a red bar at the top.
+answered; after a yes with a proposal, open http://127.0.0.1:8010/accept to
+play the creator agreeing to it. Anything the page's policy blocks is shown in
+a red bar at the top.
 The sample is the example under "Invite data" below, adapted to your manifest;
 put a `sample.json` of the same shape in your folder to try other cases (no
 dates, long names, the gag switched off). The command also lists what the
@@ -171,8 +173,10 @@ when that limit is 0 or the creator turned the gag off for a sincere ask.
 manifest says `gendered_copy = true`, and may still leave it unsaid.
 `message`, `note`, `address`, `time` and `label` may be null. `slots` and
 `options` may be empty lists. `song` is described below. `previous_answer`
-holds the stored answer (the shape under "Answer") when the recipient comes
-back, so the template can show it and offer to change it.
+holds the stored answer when the recipient comes back, so the template can show
+it and offer to change it: the keys under "Answer", plus `pending`. `pending`
+is true while the answer is a yes that proposes its own date or place and the
+creator has not agreed to it yet.
 
 What to design for: at most 6 slots and 6 options; `recipient` and `sender` up
 to 40 characters, `message` 300, a slot's `label` 30, an option's `title` 80,
@@ -247,6 +251,10 @@ again). The recipient can answer again later: the new answer replaces the old.
   with it disabled, the No works at once. The limit belongs to the template:
   pick it to match the jokes you wrote, one per dodge. Report every dodge with
   `usciamo.track("no_attempt")` and send the total in `no_attempts`.
+- **Do not call it settled before it is.** A yes that carries `custom_slot` or
+  `custom_option` is a proposal, and the creator has to agree to it: end on
+  "proposal sent", not on "it's a date". When the recipient comes back,
+  `previous_answer.pending` says which of the two endings is true by then.
 - **Nothing hardcoded about people.** Names, dates and places come from the
   invite data. Insert them as text (`textContent`), never as HTML.
 - **Gender only from the data.** Italian declines words like "sicura" and

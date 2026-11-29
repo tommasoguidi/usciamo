@@ -7,7 +7,8 @@
 {% endmacro %}
 
 {# What the recipient picked or proposed, and the lines they wrote. Nothing is
-   drawn for an answer that carries none of them (a plain no). #}
+   drawn for an answer that carries none of them (a plain no). A proposal reads
+   "Propone:" while it waits for the creator, and plainly once accepted. #}
 {% macro answer_box(invite) %}
 {% set r = invite.response %}
 {% if r and (r.slot or r.custom_slot or r.option or r.custom_option or r.note) %}
@@ -17,14 +18,14 @@
         {{ icon('<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/>') }}
         <span class="font-bold">
             {%- if r.slot %}<span class="inline-block first-letter:uppercase">{{ r.slot | slot_text }}</span>
-            {%- else %}Propone: {{ r.custom_slot }}{% endif -%}
+            {%- else %}{% if r.pending %}Propone: {% endif %}{{ r.custom_slot }}{% endif -%}
         </span>
     </p>
     {% endif %}
     {% if r.option or r.custom_option %}
     <p class="flex items-start gap-2">
         {{ icon('<path d="M12 21s-6-5.2-6-10a6 6 0 1112 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>') }}
-        <span>{% if r.option %}{{ r.option.title }}{% else %}Propone: {{ r.custom_option }}{% endif %}</span>
+        <span>{% if r.option %}{{ r.option.title }}{% else %}{% if r.pending %}Propone: {% endif %}{{ r.custom_option }}{% endif %}</span>
     </p>
     {% endif %}
     {% if r.note %}<p class="italic text-[#5b3a4c]">“{{ r.note }}”</p>{% endif %}
@@ -45,7 +46,7 @@
 {% macro dodges(invite) %}
 {% if invite.no_attempts %}
 <p class="text-[13px] text-muted">
-    {%- if invite.status == "yes" %}Il no è scappato {{ invite.no_attempts | times }} prima del sì.
+    {%- if invite.status in ("yes", "proposal") %}Il no è scappato {{ invite.no_attempts | times }} prima del sì.
     {%- elif invite.status == "no" %}Il no è scappato {{ invite.no_attempts | times }}, poi si è fatto prendere.
     {%- else %}Il no è scappato {{ invite.no_attempts | times }}.{% endif -%}
 </p>

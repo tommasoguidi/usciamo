@@ -332,5 +332,7 @@ def test_invite_data_carries_the_stored_answer_in_the_answer_shape(db):
         "custom_option": None,
         "note": "ok, ma offri tu",
         "no_attempts": 4,
+        "pending": False,
     }
-    assert previous.keys() == readme_example("Answer").keys()
+    # What the template sent, plus whether it still waits for the creator.
+    assert previous.keys() == readme_example("Answer").keys() | {"pending"}

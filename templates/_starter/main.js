@@ -68,6 +68,12 @@ function customChoice(name, placeholder) {
   input.maxLength = 200;
   input.placeholder = placeholder;
   input.setAttribute("aria-label", placeholder);
+  // Writing a proposal is choosing it: a tap on the field does not reach the
+  // radio it sits next to.
+  const radio = wrap.querySelector("input[type=radio]");
+  input.addEventListener("focus", () => {
+    radio.checked = true;
+  });
   wrap.querySelector("span").append(input);
   return wrap;
 }
@@ -95,13 +101,20 @@ function picked(name) {
   return { id: null, custom: custom || null };
 }
 
+// The screen an answer ends on. A yes with a proposal of the recipient's own
+// waits for the sender to agree: saying "it's a date" would be untrue.
+function endingOf(answer, pending) {
+  if (answer === "no") return "declined";
+  return pending ? "proposed" : "done";
+}
+
 async function send(payload) {
   // One answer at a time: the buttons wait for the server.
   const buttons = document.querySelectorAll("button");
   for (const button of buttons) button.disabled = true;
   try {
     await usciamo.answer({ ...payload, no_attempts: noAttempts });
-    show(payload.answer === "no" ? "declined" : "done");
+    show(endingOf(payload.answer, Boolean(payload.custom_slot || payload.custom_option)));
   } catch {
     const message = "Non è partita, riprova tra un attimo.";
     $("#pick-error").textContent = message;
@@ -169,7 +182,7 @@ async function main() {
   }
   // Someone coming back finds the answer they gave, and can change it.
   const previous = invite.previous_answer;
-  show(previous ? (previous.answer === "no" ? "declined" : "done") : "ask");
+  show(previous ? endingOf(previous.answer, previous.pending) : "ask");
 }
 
 main();

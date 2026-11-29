@@ -49,6 +49,13 @@
     <button type="button" class="link" data-change>Cambia risposta</button>
   </section>
 
+  <!-- A yes that proposes another date or place is not a date yet. -->
+  <section id="proposed" data-screen hidden>
+    <h2 tabindex="-1">Proposta inviata!</h2>
+    <p>Ora tocca a <span data-sender></span>: ti farà sapere.</p>
+    <button type="button" class="link" data-change>Cambia risposta</button>
+  </section>
+
   <section id="declined" data-screen hidden>
     <h2 tabindex="-1">Ricevuto.</h2>
     <p>Grazie della sincerità, <span data-recipient></span>.</p>

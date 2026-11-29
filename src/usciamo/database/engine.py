@@ -46,8 +46,15 @@ def init_db():
 def _run_migrations():
     """Hand-rolled idempotent migrations, as in poghiamo: inspect the schema and
     ALTER what is missing, one numbered block per change. create_all already
-    builds new tables, so only new columns on existing tables need a block here.
-    None yet: the schema starts here."""
+    builds new tables, so only new columns on existing tables need a block here."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+
+    # 1. invite_responses.accepted_at: the creator's yes to a recipient's proposal.
+    if "accepted_at" not in {c["name"] for c in inspector.get_columns("invite_responses")}:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE invite_responses ADD COLUMN accepted_at DATETIME"))
 
 
 def seed_admin():
