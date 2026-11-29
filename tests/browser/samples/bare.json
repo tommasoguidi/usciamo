@@ -1,0 +1,17 @@
+{
+  "recipient": "Sara",
+  "recipient_gender": null,
+  "sender": "Leo",
+  "message": null,
+  "slots": [],
+  "options": [],
+  "allow_custom_slot": false,
+  "allow_custom_option": false,
+  "no_gag": {
+    "enabled": false,
+    "limit": 0
+  },
+  "locale": "it-IT",
+  "song": null,
+  "previous_answer": null
+}

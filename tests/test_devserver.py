@@ -3,6 +3,7 @@ with sample data, the real rules, and no database."""
 
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -43,7 +44,7 @@ def set_manifest(folder, old, new):
 
 def test_the_built_in_sample_is_the_specs_example():
     assert devserver.SAMPLE == readme_example("Invite data")
-    assert devserver.SAMPLE_SONG.keys() == readme_example("Song").keys()
+    assert devserver.SAMPLE_SONG == readme_example("Song")
 
 
 def test_it_opens_the_template_at_the_apps_addresses(dev):
@@ -63,17 +64,21 @@ def test_the_sample_follows_the_templates_manifest(dev, folder):
     data = dev.get("/i/dev/data").json()
     assert data["mode"] == "dev"
     invite = data["invite"]
-    # The starter's own limit and its gendered copy; no song, which it does not play.
+    # The starter's own limit, its gendered copy, and a song for its player:
+    # title and artist for the template, the addresses for the SDK alone.
     assert invite["no_gag"] == {"enabled": True, "limit": 4}
-    assert invite["recipient_gender"] == "f" and invite["song"] is None
+    assert invite["recipient_gender"] == "f" and invite["song"] == devserver.SAMPLE_SONG
+    assert data["player"] == devserver.SAMPLE_PLAYER
     assert invite["slots"] == devserver.SAMPLE["slots"]
 
-    set_manifest(folder, "gendered_copy = true", "gendered_copy = false\nsong = true")
+    set_manifest(folder, "gendered_copy = true", "gendered_copy = false")
+    set_manifest(folder, "song = true", "song = false")
     set_manifest(folder, "no_gag_limit = 4", "no_gag_limit = 0")
     with TestClient(devserver.create_app(folder)) as other:
-        invite = other.get("/i/dev/data").json()["invite"]
+        data = other.get("/i/dev/data").json()
+    invite = data["invite"]
     assert invite["recipient_gender"] is None and invite["no_gag"] == {"enabled": False, "limit": 0}
-    assert invite["song"] == devserver.SAMPLE_SONG
+    assert invite["song"] is None and data["player"] is None
 
 
 def test_reports_are_checked_by_the_real_rules_and_printed(dev, capsys):
@@ -110,9 +115,22 @@ def test_a_sample_of_ones_own_replaces_the_built_in_one(folder):
     with TestClient(devserver.create_app(folder)) as client:
         invite = client.get("/i/dev/data").json()["invite"]
         assert invite["recipient"] == "Sara" and invite["slots"] == []
+        # The gag's limit is the manifest's, whatever the sample says, as in real data.
+        assert invite["no_gag"] == {"enabled": True, "limit": 4}
         # No dates listed and none to propose: a yes needs only its place.
         assert client.post("/i/dev/answer", json={"answer": "yes", "option_id": "o2"}).status_code == 204
         assert client.post("/i/dev/answer", json={"answer": "yes", "custom_slot": "x", "option_id": "o2"}).json() == {"error": "slot"}
+
+
+def test_a_sample_can_be_named_on_the_command_line(folder, tmp_path, capsys):
+    elsewhere = tmp_path / "long-names.json"
+    elsewhere.write_text(json.dumps({**devserver.SAMPLE, "recipient": "Maria Vittoria"}))
+    with TestClient(devserver.create_app(folder, elsewhere)) as client:
+        data = client.get("/i/dev/data").json()
+    # It carries no song, so there is nothing for the SDK to play either.
+    assert data["invite"]["recipient"] == "Maria Vittoria" and data["player"] is None
+    assert devserver.run(folder, 8010, sample=tmp_path / "nessuno.json") == 1
+    assert "no such file" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
@@ -140,6 +158,12 @@ def test_work_in_progress_is_served_with_its_problems_listed(folder, capsys, mon
     assert "WARN main.js: uses localStorage" in out and "http://127.0.0.1:8010/" in out
     assert served["host"] == "127.0.0.1" and served["port"] == 8010
 
+    # For a phone on the same network: every interface, and the address to type.
+    monkeypatch.setattr(devserver, "_lan_address", lambda: "192.168.1.20")
+    assert devserver.run(folder, 8010, host="0.0.0.0") == 0
+    assert served["host"] == "0.0.0.0"
+    assert "http://192.168.1.20:8010/" in capsys.readouterr().out
+
     # A manifest that cannot be read is where it stops.
     set_manifest(folder, 'tone = "dolce"', 'tone = "piccante"')
     assert devserver.run(folder, 8010) == 1
@@ -148,9 +172,12 @@ def test_work_in_progress_is_served_with_its_problems_listed(folder, capsys, mon
 
 def test_the_cli_finds_a_template_by_slug_or_by_path(folder, monkeypatch, capsys):
     calls = []
-    monkeypatch.setattr(devserver, "run", lambda path, port: calls.append((path, port)) or 0)
+    monkeypatch.setattr(devserver, "run", lambda path, port, **options: calls.append((path, port, options)) or 0)
     assert cli.main(["templates", "dev", "starter"]) == 0
-    assert cli.main(["templates", "dev", str(folder), "--port", "9000"]) == 0
-    assert calls == [(STARTER, 8010), (folder, 9000)]
+    assert cli.main(["templates", "dev", str(folder), "--port", "9000", "--host", "0.0.0.0", "--sample", "x.json"]) == 0
+    assert calls == [
+        (STARTER, 8010, {"host": "127.0.0.1", "sample": None}),
+        (folder, 9000, {"host": "0.0.0.0", "sample": Path("x.json")}),
+    ]
     assert cli.main(["templates", "dev", "nessuno"]) == 1
     assert "No template folder" in capsys.readouterr().err

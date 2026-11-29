@@ -1,0 +1,100 @@
+{
+  "recipient": "Mariavittoria Annunziata de' Gherardesca",
+  "recipient_gender": "f",
+  "sender": "Giovanbattista Massimiliano Dell'Esposto",
+  "message": "Lo so che arriva all'improvviso, ma ci penso da quando ci siamo incrociati in biblioteca e mi hai prestato la penna che poi non ti ho mai restituito. Vorrei rimediare offrendoti qualcosa di buono, in un posto tranquillo dove si riesca a parlare senza urlare, e magari farti ridere almeno una volta. C",
+  "slots": [
+    {
+      "id": "s1",
+      "date": "2026-12-04",
+      "time": "20:30",
+      "label": "cena"
+    },
+    {
+      "id": "s2",
+      "date": "2026-12-07",
+      "time": null,
+      "label": null
+    },
+    {
+      "id": "s3",
+      "date": "2026-12-10",
+      "time": "18:30",
+      "label": "aperitivo che diventa una cena"
+    },
+    {
+      "id": "s4",
+      "date": "2026-12-13",
+      "time": "13:00",
+      "label": "pranzo"
+    },
+    {
+      "id": "s5",
+      "date": "2026-12-16",
+      "time": "21:15",
+      "label": null
+    },
+    {
+      "id": "s6",
+      "date": "2026-12-19",
+      "time": null,
+      "label": "dopocena"
+    }
+  ],
+  "options": [
+    {
+      "id": "o1",
+      "kind": "place",
+      "title": "Aperitivo lunghissimo in Piazza del Campo, al bar con i tavolini al sole di fron",
+      "note": "Ci si arriva a piedi dal centro in dieci minuti, c'è sempre posto anche senza prenotare e hanno gli spritz più onesti di tutta la città, giu",
+      "address": "Piazza del Campo 1, angolo Via di Città, 53100 Siena SI, Italia, ingresso dal vicolo accanto alla Fonte Gaia, secondo po"
+    },
+    {
+      "id": "o2",
+      "kind": "activity",
+      "title": "Cena all'Osteria dei Quattro Venti, quella con la pasta fatta in casa e il vinoa",
+      "note": null,
+      "address": null
+    },
+    {
+      "id": "o3",
+      "kind": "place",
+      "title": "Passeggiata fino alla Fortezza Medicea e gelato artigianale sulla via del ritorn",
+      "note": "Se piove si ripiega sul bar accanto, che ha le poltrone comode, la musica bassa e una torta di mele che da sola vale tutta la serata, promes",
+      "address": "Viale Cesare Maccari, Fortezza Medicea, bastione San Filippo, 53100 Siena SI, Italia, cancello sul lato dei giardini pub"
+    },
+    {
+      "id": "o4",
+      "kind": "activity",
+      "title": "Mostra temporanea al Santa Maria della Scala e poi una cioccolata calda nel chio",
+      "note": null,
+      "address": null
+    },
+    {
+      "id": "o5",
+      "kind": "place",
+      "title": "Supercalifragilistichespiralidoso-Straordinariamentelunghissimo senza spazi pera",
+      "note": "Una nota lunga quanto il limite consentito, scritta apposta per vedere se il testo va a capo come si deve anche sugli schermi più stretti, o",
+      "address": null
+    },
+    {
+      "id": "o6",
+      "kind": "activity",
+      "title": "Cinema all'aperto nel cortile del Podestà con coperta, popcorn e film scelto rig",
+      "note": null,
+      "address": "Cortile del Podestà, Palazzo Pubblico, Piazza del Campo, 53100 Siena SI, Italia, entrata laterale dopo le ore ventuno in"
+    }
+  ],
+  "allow_custom_slot": true,
+  "allow_custom_option": true,
+  "no_gag": {
+    "enabled": true,
+    "limit": 0
+  },
+  "locale": "it-IT",
+  "song": {
+    "title": "Il titolo di una canzone decisamente troppo lungo per stare su una riga sola (Remastered 2011)",
+    "artist": "Un Artista dal Nome Lungo feat. Un Altro Artista & La Sua Orchestra"
+  },
+  "previous_answer": null
+}

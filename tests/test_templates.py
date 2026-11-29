@@ -44,7 +44,7 @@ def test_starter_is_hidden_from_creators():
     assert "starter" not in registry.discover([TEMPLATES_DIR])
     info = registry.discover([TEMPLATES_DIR], include_hidden=True)["starter"]
     assert info.hidden and info.answers == ("yes", "no") and info.no_gag_limit == 4
-    assert info.gendered_copy
+    assert info.gendered_copy and info.song and not info.preview
 
 
 def test_copy_of_the_starter_loads(tpl):
@@ -59,9 +59,55 @@ def test_gendered_copy_is_off_unless_declared(tpl):
 
 
 def test_playing_the_song_is_off_unless_declared(tpl):
-    assert not registry.load(tpl).song
-    set_manifest(tpl, "gendered_copy = true", "gendered_copy = true\nsong = true")
     assert registry.load(tpl).song
+    set_manifest(tpl, "song = true", "")
+    assert not registry.load(tpl).song
+
+
+# --- The song: the SDK plays it, the template gives its player a place ---
+
+
+def test_a_template_that_plays_the_song_marks_a_place_for_the_player(tpl):
+    page = tpl / "index.html"
+    page.write_text(page.read_text().replace(" data-usciamo-song", ""))
+    assert registry.validate(tpl) == [
+        "index.html: song = true needs a place for the player, an element with data-usciamo-song"
+    ]
+    # Without the feature there is nothing to place.
+    set_manifest(tpl, "song = true", "song = false")
+    assert registry.validate(tpl) == []
+
+
+@pytest.mark.parametrize(
+    "file, code, problem",
+    [
+        ("index.html", '<audio src="ding.m4a"></audio>', "index.html: <audio> element (the SDK plays the invite's song)"),
+        ("main.js", "const ding = new Audio();", "main.js: uses Audio (the SDK plays the invite's song)"),
+    ],
+)
+def test_a_template_brings_no_audio_of_its_own(tpl, file, code, problem):
+    with open(tpl / file, "a", encoding="utf-8") as f:
+        f.write(f"\n{code}\n")
+    assert problem in registry.validate(tpl)
+
+
+# --- Fonts and the preview picture ---
+
+
+def test_bundled_fonts_need_credits(tpl):
+    (tpl / "fonts").mkdir()
+    (tpl / "fonts" / "caveat.woff2").write_bytes(b"wOF2")
+    problems = registry.validate(tpl)
+    assert len(problems) == 1 and problems[0].startswith("credits: a bundle that ships fonts")
+    with open(tpl / registry.MANIFEST, "a", encoding="utf-8") as manifest:
+        manifest.write('\n[[credits]]\nname = "Caveat"\nlicense = "OFL-1.1"\nsource = "the Caveat project"\n')
+    assert registry.validate(tpl) == []
+
+
+def test_a_preview_picture_is_noticed(tpl):
+    assert not registry.load(tpl).preview
+    (tpl / "preview.webp").write_bytes(b"RIFF")
+    assert registry.load(tpl).preview
 
 
 # --- What the page's policy would refuse, said before a browser does ---
@@ -142,14 +188,14 @@ def test_a_bundle_with_file_problems_still_loads_by_its_manifest(tpl):
         ('slug = "sample"', 'slug = "other"', "slug: must match"),
         ("schema = 1", "schema = 2", "schema: must be 1"),
         ('tone = "dolce"', 'tone = "piccante"', "tone: one of"),
-        ('version = "0.5.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
+        ('version = "0.6.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
         ('answers = ["yes", "no"]', 'answers = ["yes"]', "must include both yes and no"),
         ('answers = ["yes", "no"]', 'answers = ["yes", "no", "boh"]', "features.answers"),
         ('authors = ["usciamo"]', "authors = []", "authors:"),
         ("no_gag_limit = 4", "no_gag_limit = 11", "features.no_gag_limit"),
         ("no_gag_limit = 4", "no_gag_limit = true", "features.no_gag_limit"),
         ("gendered_copy = true", 'gendered_copy = "f"', "features.gendered_copy"),
-        ("gendered_copy = true", "gendered_copy = true\nsong = 1", "features.song"),
+        ("song = true", "song = 1", "features.song"),
     ],
 )
 def test_manifest_rules(tpl, old, new, problem):

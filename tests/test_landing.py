@@ -124,7 +124,8 @@ def test_the_data_is_the_contracts_invite_data(client, db):
     resp = client.get(f"/i/{invite.token}/data")
     assert resp.headers["cache-control"] == "no-store"
     body = resp.json()
-    assert body == {"mode": "live", "invite": contract.invite_data(invite, STARTER)}
+    # "player" is for the SDK alone: where the song is. No invite has one yet.
+    assert body == {"mode": "live", "invite": contract.invite_data(invite, STARTER), "player": None}
     assert body["invite"]["recipient"] == "Giulia" and body["invite"]["song"] is None
     assert body["invite"]["previous_answer"]["answer"] == "yes"
 

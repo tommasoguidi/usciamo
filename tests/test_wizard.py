@@ -2,7 +2,7 @@
 that publishes it, the page of a published invite, and the list on the home."""
 
 import pytest
-from conftest import login, make_invite, make_user
+from conftest import login, make_invite, make_user, starter_template
 
 from usciamo.database.models import Invite, InviteOption, InviteSlot
 from usciamo.landing import catalog
@@ -208,9 +208,18 @@ def test_style_offers_the_templates_and_saves_the_choice(client, db, alice):
 
 def test_style_needs_a_template_that_is_offered(client, db, alice):
     invite = make_invite(db, alice)
-    for data in ({}, {"template": "bigliettino"}, {"template": "starter", "gender": "x"}):
+    for data in ({}, {"template": "non-esiste"}, {"template": "starter", "gender": "x"}):
         page = client.post(f"/invites/{invite.id}/style", data=data)
         assert "Scegli uno stile" in page.text or "non valida" in page.text, data
+
+
+def test_style_shows_a_templates_own_picture_when_it_has_one(client, db, alice, monkeypatch):
+    invite = make_invite(db, alice)
+    assert "preview.webp" not in client.get(f"/invites/{invite.id}/style").text
+    pictured = starter_template(preview=True)
+    monkeypatch.setattr(catalog, "offered", lambda: {"starter": pictured})
+    page = client.get(f"/invites/{invite.id}/style").text
+    assert f'<img src="/t/starter/{pictured.revision}/preview.webp"' in page
 
 
 def test_with_no_template_to_offer_the_page_says_so(client, db, alice, monkeypatch):

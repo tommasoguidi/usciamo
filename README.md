@@ -187,6 +187,7 @@ cp .env.example .env                 # set SECRET_KEY and the admin credentials,
 uv run usciamo-web                   # http://127.0.0.1:8000, with auto-reload
 npm install && npm run watch:css     # optional: the real Tailwind build instead of the CDN fallback
 uv run pytest
+uv run --with playwright pytest tests/browser   # optional: the templates in a real Chrome
 ```
 
 Until the first templates ship, set `OFFER_HIDDEN_TEMPLATES=true` in `.env` to

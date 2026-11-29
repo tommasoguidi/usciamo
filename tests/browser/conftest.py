@@ -1,0 +1,149 @@
+"""Templates in a real browser. Opt-in, since they need Playwright and Chrome:
+
+    uv run --with playwright pytest tests/browser
+
+Each test opens a template under its dev server (sample data, the app's own
+rules, no database) in Chrome at phone size. Without Playwright or Chrome the
+tests are skipped, so the plain `uv run pytest` never depends on them.
+
+Nothing leaves the machine: the song's clip is answered here, with a second of
+silence, in place of Apple's host. The page's clock is pinned before the dates
+of the samples, so that "mancano N giorni" means the same in a year.
+"""
+
+import io
+import json
+import threading
+import time
+import urllib.request
+import wave
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+import uvicorn
+
+from usciamo.config import TEMPLATES_DIR
+from usciamo.landing import devserver
+
+SAMPLES = Path(__file__).parent / "samples"
+PHONE = {"width": 390, "height": 844}
+NARROW = {"width": 320, "height": 568}
+# The samples' dates start on 2026-12-04.
+NOW = datetime(2026, 11, 29, 12, 0)
+CLIP_HOST = "https://audio-ssl.itunes.apple.com/**"
+
+
+def _silence() -> bytes:
+    clip = io.BytesIO()
+    with wave.open(clip, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(8000)
+        out.writeframes(b"\0\0" * 8000)
+    return clip.getvalue()
+
+
+class Dev:
+    """One template under its dev server, on a port of its own."""
+
+    def __init__(self, folder: Path, sample: Path | None):
+        app = devserver.create_app(folder, sample)
+        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.url = ""
+
+    def start(self) -> "Dev":
+        self.thread.start()
+        deadline = time.monotonic() + 10
+        while not self.server.started:
+            assert time.monotonic() < deadline, "the dev server did not start"
+            time.sleep(0.02)
+        port = self.server.servers[0].sockets[0].getsockname()[1]
+        self.url = f"http://127.0.0.1:{port}"
+        return self
+
+    def stop(self) -> None:
+        self.server.should_exit = True
+        self.thread.join(5)
+
+    def answer(self) -> dict | None:
+        """The answer the server holds: what the page sent, once accepted."""
+        with urllib.request.urlopen(f"{self.url}/i/dev/data") as response:
+            return json.load(response)["invite"]["previous_answer"]
+
+    def wait_for_answer(self, timeout: float = 5) -> dict:
+        deadline = time.monotonic() + timeout
+        while (stored := self.answer()) is None:
+            assert time.monotonic() < deadline, "no answer reached the server"
+            time.sleep(0.05)
+        return stored
+
+
+@pytest.fixture(scope="session")
+def chrome():
+    sync_api = pytest.importorskip(
+        "playwright.sync_api", reason="needs Playwright: uv run --with playwright pytest tests/browser"
+    )
+    with sync_api.sync_playwright() as playwright:
+        try:
+            # As on a phone: no sound before the page has been tapped.
+            browser = playwright.chromium.launch(
+                channel="chrome", headless=True, args=["--autoplay-policy=document-user-activation-required"]
+            )
+        except sync_api.Error as e:
+            pytest.skip(f"needs Chrome: {e}")
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def dev():
+    """Starts a template's dev server: dev("starter"), dev("starter", sample="bare")."""
+    started: list[Dev] = []
+
+    def start(name: str, sample: str | None = None) -> Dev:
+        folder = next(f for f in (TEMPLATES_DIR / name, TEMPLATES_DIR / f"_{name}") if f.is_dir())
+        server = Dev(folder, SAMPLES / f"{sample}.json" if sample else None).start()
+        started.append(server)
+        return server
+
+    yield start
+    for server in started:
+        server.stop()
+
+
+@pytest.fixture
+def phone(chrome):
+    """Opens an address on a phone-size page with touch: phone(server.url). The
+    page carries what went wrong on it (`page.problems`: console errors, which
+    is where a policy violation shows, and uncaught exceptions) and the
+    requests made for the song's clip (`page.clip_requests`)."""
+    contexts = []
+
+    def open_page(url: str, viewport: dict = PHONE):
+        context = chrome.new_context(viewport=viewport, has_touch=True, is_mobile=True, device_scale_factor=2)
+        contexts.append(context)
+        page = context.new_page()
+        page.problems = []
+        page.clip_requests = []
+
+        def clip(route):
+            page.clip_requests.append(route.request.url)
+            route.fulfill(status=200, content_type="audio/wav", body=_silence())
+
+        context.route(CLIP_HOST, clip)
+        page.on("console", lambda message: page.problems.append(message.text) if message.type == "error" else None)
+        page.on("pageerror", lambda error: page.problems.append(str(error)))
+        page.clock.set_fixed_time(NOW)
+        page.goto(url)
+        return page
+
+    yield open_page
+    for context in contexts:
+        context.close()
+
+
+def fits_the_width(page) -> bool:
+    """Nothing sticks out sideways: the page does not scroll horizontally."""
+    return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
