@@ -14,15 +14,21 @@ os.environ["ADMIN_USERNAME"] = ""
 os.environ["ADMIN_PASSWORD"] = ""
 os.environ["EXTRA_TEMPLATES_DIRS"] = ""
 
-from datetime import datetime, timedelta, timezone  # noqa: E402
+from datetime import date, datetime, timedelta, timezone  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from usciamo.config import TEMPLATES_DIR  # noqa: E402
 from usciamo.database.engine import Base, SessionLocal, engine  # noqa: E402
-from usciamo.database.models import SignupCode, User  # noqa: E402
+from usciamo.database.models import InviteResponse, SignupCode, User  # noqa: E402
+from usciamo.landing import registry  # noqa: E402
+from usciamo.services import invites  # noqa: E402
 from usciamo.webapp.app import app  # noqa: E402
 from usciamo.webapp.auth import generate_signup_code, hash_password  # noqa: E402
+
+# The day the invite tests live in: the sample dates below come after it.
+TODAY = date(2026, 11, 29)
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +50,60 @@ def db():
 def client():
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def today(monkeypatch):
+    """Pin the invites' idea of today, so sample dates never slide into the past."""
+    monkeypatch.setattr(invites, "today_local", lambda: TODAY)
+    return TODAY
+
+
+def starter_template(**changes):
+    """The starter's registry entry (4 dodges, gendered copy), optionally altered."""
+    from dataclasses import replace
+
+    return replace(registry.load(TEMPLATES_DIR / "_starter"), **changes)
+
+
+def make_invite(db, owner, *, published=False, opened=False, answer=None, **who):
+    """A complete invite for Giulia: two dates, a place and an activity, the
+    starter as template. `answer` stores a response picking the first of each."""
+    invite = invites.create_draft(
+        db,
+        owner,
+        recipient_name=who.get("recipient_name", "Giulia"),
+        sender_name=who.get("sender_name", "Ale"),
+        message=who.get("message", "Ho una domanda per te."),
+    )
+    invites.set_slots(
+        invite,
+        [invites.parse_slot("2026-12-04", "20:30", "cena"), invites.parse_slot("2026-12-05")],
+        allow_custom=True,
+    )
+    invites.set_options(
+        invite,
+        [
+            invites.parse_option("place", "Aperitivo in Piazza del Campo", address="Siena"),
+            invites.parse_option("activity", "Gelato e passeggiata"),
+        ],
+        allow_custom=True,
+    )
+    template = starter_template()
+    invites.set_style(invite, template, gag_enabled=True, recipient_gender="f")
+    if published or opened or answer:
+        invites.publish(invite, template)
+    if opened or answer:
+        invite.first_opened_at = invite.published_at
+    db.flush()
+    if answer:
+        invite.response = InviteResponse(answer=answer)
+        if answer == "yes":
+            invite.response.slot_id = invite.slots[0].id
+            invite.response.option_id = invite.options[0].id
+    db.commit()
+    db.refresh(invite)
+    return invite
 
 
 def make_user(db, *, username="alice", password="testpass123", is_admin=False):

@@ -3,23 +3,20 @@
 ported from poghiamo. Invites and the recipient's landing come next (see
 .claude/PLAN.md)."""
 
-import hashlib
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 from usciamo.config import SECRET_KEY, SESSION_HTTPS_ONLY, WEBAPP_URL
 from usciamo.database.engine import get_db, init_db
 from usciamo.database.models import PasswordResetToken, SignupCode, User
-from usciamo.services import password_reset
+from usciamo.services import invites, password_reset
 from usciamo.webapp.auth import (
     PASSWORD_ERRORS,
     RedirectToLogin,
@@ -32,6 +29,7 @@ from usciamo.webapp.auth import (
     start_session,
     verify_password,
 )
+from usciamo.webapp.templating import WEBAPP_DIR, pages
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,8 +52,6 @@ class _RedactResetToken(logging.Filter):
 
 logging.getLogger("uvicorn.access").addFilter(_RedactResetToken())
 
-_WEBAPP_DIR = Path(__file__).parent
-
 # Fixed hash used to equalize login timing when the username does not exist.
 _DUMMY_HASH = hash_password("timing-equalizer-not-a-real-password")
 
@@ -75,25 +71,7 @@ app.add_middleware(
     https_only=SESSION_HTTPS_ONLY,  # Traefik terminates TLS; False only for local http dev
     same_site="lax",
 )
-app.mount("/static", StaticFiles(directory=str(_WEBAPP_DIR / "static")), name="static")
-
-pages = Jinja2Templates(directory=str(_WEBAPP_DIR / "pages"))
-# Tailwind from the CDN in dev (no built tailwind.css), pre-built CSS in Docker.
-_tailwind_css = _WEBAPP_DIR / "static" / "tailwind.css"
-
-
-def asset_version(path: Path) -> str:
-    """Short content hash for cache-busting a static file's URL."""
-    if not path.exists():
-        return "dev"
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
-
-
-pages.env.globals.update(
-    tailwind_dev=not _tailwind_css.exists(),
-    css_version=asset_version(_tailwind_css),
-    webapp_url=WEBAPP_URL,
-)
+app.mount("/static", StaticFiles(directory=str(WEBAPP_DIR / "static")), name="static")
 
 
 @app.exception_handler(RedirectToLogin)
@@ -441,8 +419,10 @@ def delete_account(
 
 
 def _purge_user(db, target: User) -> None:
-    """Remove a user and everything attached to them. Used signup codes keep
-    their audit trail, detached from the account."""
+    """Remove a user and everything attached to them: their invites go with
+    the answers they received. Used signup codes keep their audit trail,
+    detached from the account."""
+    invites.delete_all_of(db, target.id)
     db.query(PasswordResetToken).filter(PasswordResetToken.user_id == target.id).delete()
     db.query(PasswordResetToken).filter(PasswordResetToken.created_by == target.id).update(
         {"created_by": None}

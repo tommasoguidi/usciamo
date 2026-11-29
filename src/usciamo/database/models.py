@@ -1,12 +1,20 @@
 # database/models.py
-"""Accounts only, for now: the invite, slot, option and response tables arrive
-with the creator wizard (see .claude/DESIGN.md, data model)."""
+"""Accounts, and the invites creators build: an invite with the dates and the
+places or activities it proposes, and the one answer its recipient gives."""
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
+import secrets
+
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Time
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from usciamo.database.engine import Base
+from usciamo.services.clock import now_utc_naive
+
+
+def _new_token() -> str:
+    """The unguessable part of an invite's link (128 bits)."""
+    return secrets.token_urlsafe(16)
 
 
 class User(Base):
@@ -60,3 +68,131 @@ class PasswordResetToken(Base):
     created_at = Column(DateTime, default=func.now())
 
     user = relationship("User", foreign_keys=[user_id])
+
+
+class Invite(Base):
+    """A date invitation. It is a draft until published, which makes its link
+    live and freezes it: the recipient's answer points at its slots and options."""
+
+    __tablename__ = "invites"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token = Column(String, unique=True, nullable=False, index=True, default=_new_token)
+
+    recipient_name = Column(String, nullable=True)
+    # "f" or "m", kept only when the chosen template declines words by gender.
+    recipient_gender = Column(String, nullable=True)
+    sender_name = Column(String, nullable=True)
+    message = Column(String, nullable=True)
+
+    template_slug = Column(String, nullable=True)
+    # Stamped at publication, for the record: a template has one version on disk.
+    template_version = Column(String, nullable=True)
+    gag_enabled = Column(Boolean, default=True, nullable=False)
+    allow_custom_slot = Column(Boolean, default=True, nullable=False)
+    allow_custom_option = Column(Boolean, default=True, nullable=False)
+
+    # Dodges of the No. They can happen before any answer exists, so the count
+    # lives here and not on the response.
+    no_attempts = Column(Integer, default=0, nullable=False)
+
+    created_at = Column(DateTime, default=now_utc_naive, nullable=False)
+    updated_at = Column(DateTime, default=now_utc_naive, onupdate=now_utc_naive, nullable=False)
+    published_at = Column(DateTime, nullable=True)
+    first_opened_at = Column(DateTime, nullable=True)
+    archived_at = Column(DateTime, nullable=True)
+
+    # passive_deletes: the database cascades (ON DELETE CASCADE), also for the
+    # bulk deletes that never load these rows.
+    slots = relationship(
+        "InviteSlot",
+        order_by="InviteSlot.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    options = relationship(
+        "InviteOption",
+        order_by="InviteOption.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    response = relationship(
+        "InviteResponse", uselist=False, cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def is_draft(self) -> bool:
+        return self.published_at is None
+
+    @property
+    def is_archived(self) -> bool:
+        return self.archived_at is not None
+
+    @property
+    def status(self) -> str:
+        """draft, sent, seen, or the answer itself (yes, no, maybe). Derived
+        from what happened, never stored; archiving is a separate flag."""
+        if self.published_at is None:
+            return "draft"
+        if self.response is not None:
+            return self.response.answer
+        if self.first_opened_at is not None:
+            return "seen"
+        return "sent"
+
+
+class InviteSlot(Base):
+    """A concrete moment the creator proposes: a day, with a time, a named part
+    of the day (aperitivo, cena), both or neither."""
+
+    __tablename__ = "invite_slots"
+
+    id = Column(Integer, primary_key=True)
+    invite_id = Column(
+        Integer, ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    date = Column(Date, nullable=False)
+    time = Column(Time, nullable=True)
+    label = Column(String, nullable=True)
+    position = Column(Integer, default=0, nullable=False)
+
+
+class InviteOption(Base):
+    """A place or an activity the creator proposes."""
+
+    __tablename__ = "invite_options"
+
+    id = Column(Integer, primary_key=True)
+    invite_id = Column(
+        Integer, ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind = Column(String, nullable=False)  # place | activity
+    title = Column(String, nullable=False)
+    note = Column(String, nullable=True)
+    address = Column(String, nullable=True)
+    position = Column(Integer, default=0, nullable=False)
+
+
+class InviteResponse(Base):
+    """The recipient's answer, one per invite: changing it overwrites the row."""
+
+    __tablename__ = "invite_responses"
+
+    id = Column(Integer, primary_key=True)
+    invite_id = Column(
+        Integer, ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    answer = Column(String, nullable=False)  # yes | no | maybe
+    slot_id = Column(Integer, ForeignKey("invite_slots.id", ondelete="SET NULL"), nullable=True)
+    custom_slot = Column(String, nullable=True)
+    option_id = Column(Integer, ForeignKey("invite_options.id", ondelete="SET NULL"), nullable=True)
+    custom_option = Column(String, nullable=True)
+    note = Column(String, nullable=True)
+    created_at = Column(DateTime, default=now_utc_naive, nullable=False)
+    updated_at = Column(DateTime, default=now_utc_naive, onupdate=now_utc_naive, nullable=False)
+
+    slot = relationship("InviteSlot")
+    option = relationship("InviteOption")
