@@ -10,7 +10,7 @@ import time
 
 import schedule
 
-from usciamo.services.backup import backup_database, todays_backup_path
+from usciamo.services.backup import backup_database, database_path, todays_backup_path
 
 logging.basicConfig(
     level=logging.INFO,
@@ -45,8 +45,22 @@ def run_purge_reset_links():
         db.close()
 
 
+def wait_for_database(seconds: int = 60) -> None:
+    """On a fresh install this container starts a moment before the web one has
+    created the database: give it time, or the first backup finds nothing."""
+    path = database_path()
+    if path is None:
+        return
+    for _ in range(seconds):
+        if path.exists():
+            return
+        time.sleep(1)
+    logger.warning(f"No database at {path} after {seconds} s: is the web container running?")
+
+
 def main():
     logger.info("Scheduler starting.")
+    wait_for_database()
 
     schedule.every().day.at("04:15").do(run_backup)
     schedule.every().day.at("04:30").do(run_purge_reset_links)

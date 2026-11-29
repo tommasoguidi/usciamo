@@ -14,7 +14,7 @@ from usciamo.config import BACKUP_DIR, BACKUP_KEEP, DATABASE_URL
 logger = logging.getLogger(__name__)
 
 
-def _db_path() -> Path | None:
+def database_path() -> Path | None:
     """Extract the filesystem path from a sqlite:/// URL; None for non-file DBs."""
     prefix = "sqlite:///"
     if not DATABASE_URL.startswith(prefix):
@@ -37,7 +37,7 @@ def backup_database(backup_dir: str | Path | None = None, keep: int | None = Non
     run must never wedge the next one). Returns the written path, or None if
     the database is not a file (e.g. in-memory during tests).
     """
-    src = _db_path()
+    src = database_path()
     if src is None or not src.exists():
         logger.info("Backup skipped: no database file to back up.")
         return None

@@ -53,6 +53,8 @@ services:
       - traefik.http.services.usciamo.loadbalancer.server.port=8000
       - traefik.http.middlewares.usciamo-headers.headers.customFrameOptionsValue=SAMEORIGIN
       - traefik.http.middlewares.usciamo-headers.headers.contentTypeNosniff=true
+      # HSTS, one year: a browser that has seen the site once only uses HTTPS for it.
+      - traefik.http.middlewares.usciamo-headers.headers.stsSeconds=31536000
       # Cap request bodies at 1 MiB.
       - traefik.http.middlewares.usciamo-body.buffering.maxRequestBodyBytes=1048576
       # 10 requests/minute per client IP, burst 5, on the auth endpoints.

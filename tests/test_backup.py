@@ -3,6 +3,8 @@
 import gzip
 import sqlite3
 
+import pytest
+
 from usciamo.services import backup as backup_mod
 
 
@@ -67,3 +69,41 @@ def test_backup_rotation(tmp_path, monkeypatch):
     # The newest two survive: today's backup and the most recent fake
     assert remaining[0] == "usciamo-2020-01-03.db.gz"
     assert remaining[1].startswith("usciamo-2")
+
+
+# --- The scheduler's start ---
+
+
+def test_the_scheduler_waits_for_a_database_that_is_about_to_appear(tmp_path, monkeypatch):
+    from usciamo.scheduler import runner
+
+    db = tmp_path / "fresh.db"
+    monkeypatch.setattr(backup_mod, "DATABASE_URL", f"sqlite:///{db}")
+    naps = []
+
+    def nap(seconds):
+        # The web container creates the file while the scheduler is waiting.
+        naps.append(seconds)
+        if len(naps) == 3:
+            db.touch()
+
+    monkeypatch.setattr(runner.time, "sleep", nap)
+    runner.wait_for_database()
+    assert naps == [1, 1, 1]
+
+
+def test_the_scheduler_gives_up_waiting_and_says_so(tmp_path, monkeypatch, caplog):
+    from usciamo.scheduler import runner
+
+    monkeypatch.setattr(backup_mod, "DATABASE_URL", f"sqlite:///{tmp_path / 'never.db'}")
+    monkeypatch.setattr(runner.time, "sleep", lambda seconds: None)
+    runner.wait_for_database(seconds=5)
+    assert "No database at" in caplog.text
+
+
+def test_the_scheduler_does_not_wait_for_a_database_that_is_not_a_file(monkeypatch):
+    from usciamo.scheduler import runner
+
+    monkeypatch.setattr(backup_mod, "DATABASE_URL", "sqlite://")
+    monkeypatch.setattr(runner.time, "sleep", lambda seconds: pytest.fail("it must not wait"))
+    runner.wait_for_database()
