@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 from usciamo.database.models import Invite, InviteOption, InviteResponse, InviteSlot, User
 from usciamo.landing.registry import TemplateInfo
 from usciamo.services.clock import now_utc_naive, today_local
+from usciamo.services.songs import Song
 
 MAX_SLOTS = 6
 MAX_OPTIONS = 6
@@ -233,6 +234,53 @@ def set_style(
     invite.gag_enabled = gag_enabled
     # A template with no gendered copy has no use for the gender: do not keep it.
     invite.recipient_gender = recipient_gender if template.gendered_copy else None
+    # Nor a template with no player for a song.
+    if not template.song:
+        _write_song(invite, None)
+
+
+def _write_song(invite: Invite, song: Song | None) -> None:
+    invite.song_track_id = song.track_id if song else None
+    invite.song_title = song.title if song else None
+    invite.song_artist = song.artist if song else None
+    invite.song_preview_url = song.preview_url if song else None
+    invite.song_store_url = song.store_url if song else None
+
+
+def set_song(invite: Invite, song: Song | None) -> None:
+    """The song a draft will play, or None for none."""
+    _ensure_draft(invite)
+    _write_song(invite, song)
+
+
+def refresh_song(invite: Invite, song: Song) -> bool:
+    """Apple's current addresses for the song an invite already has, also once
+    it is published: the song is the same, only where its clip lives changed.
+    True if anything was different."""
+    if song.track_id != invite.song_track_id:
+        raise InviteError("song")
+    moved = (invite.song_preview_url, invite.song_store_url) != (song.preview_url, song.store_url)
+    invite.song_preview_url = song.preview_url
+    invite.song_store_url = song.store_url
+    return moved
+
+
+def with_song_to_check(db: Session, limit: int = 50) -> list[Invite]:
+    """Published invites still waiting for an answer that play a song: the
+    ones whose clip is worth checking before the recipient opens them."""
+    return (
+        db.query(Invite)
+        .outerjoin(InviteResponse, InviteResponse.invite_id == Invite.id)
+        .filter(
+            Invite.published_at.isnot(None),
+            Invite.archived_at.is_(None),
+            Invite.song_track_id.isnot(None),
+            InviteResponse.id.is_(None),
+        )
+        .order_by(Invite.published_at.desc())
+        .limit(limit)
+        .all()
+    )
 
 
 def publish_problems(invite: Invite, template: TemplateInfo | None) -> list[str]:
@@ -277,6 +325,11 @@ def duplicate(db: Session, invite: Invite) -> Invite:
         gag_enabled=invite.gag_enabled,
         allow_custom_slot=invite.allow_custom_slot,
         allow_custom_option=invite.allow_custom_option,
+        song_track_id=invite.song_track_id,
+        song_title=invite.song_title,
+        song_artist=invite.song_artist,
+        song_preview_url=invite.song_preview_url,
+        song_store_url=invite.song_store_url,
     )
     copy.slots = [
         InviteSlot(date=s.date, time=s.time, label=s.label, position=i)

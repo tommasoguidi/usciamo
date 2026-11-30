@@ -56,6 +56,20 @@ def _run_migrations():
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE invite_responses ADD COLUMN accepted_at DATETIME"))
 
+    # 2. invites.song_*: the song an invite plays.
+    present = {c["name"] for c in inspector.get_columns("invites")}
+    songs = {
+        "song_track_id": "INTEGER",
+        "song_title": "VARCHAR",
+        "song_artist": "VARCHAR",
+        "song_preview_url": "VARCHAR",
+        "song_store_url": "VARCHAR",
+    }
+    with engine.begin() as connection:
+        for column, kind in songs.items():
+            if column not in present:
+                connection.execute(text(f"ALTER TABLE invites ADD COLUMN {column} {kind}"))
+
 
 def seed_admin():
     """Bootstrap the admin account from ADMIN_USERNAME / ADMIN_PASSWORD.

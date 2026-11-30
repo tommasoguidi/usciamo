@@ -10,7 +10,7 @@ import datetime as dt
 from itertools import zip_longest
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from starlette.datastructures import FormData
 
@@ -18,8 +18,9 @@ from usciamo.config import WEBAPP_URL
 from usciamo.database.engine import get_db
 from usciamo.database.models import Invite, User
 from usciamo.landing import catalog
-from usciamo.services import invites
+from usciamo.services import invites, songs
 from usciamo.services.invites import InviteError
+from usciamo.services.songs import SongError
 from usciamo.webapp.auth import require_user
 from usciamo.webapp.templating import day_short, pages
 
@@ -95,6 +96,27 @@ def _who_page(request, user, invite, values, then="", error=None):
     return _page(
         request, "invite_who.html", user, invite=invite, values=values, then=then, error=error,
         name_max=invites.NAME_MAX, message_max=invites.MESSAGE_MAX,
+    )
+
+
+@router.post("/invites/songs/search")
+def search_songs(q: str = Form(""), user: User = Depends(require_user)):
+    """Songs for the wizard's search box. A POST, so that the words searched
+    stay out of the address and therefore out of the access logs. Each result
+    carries its clip's address, for the creator to listen before choosing; what
+    is saved with an invite is looked up again by id, never taken from the form."""
+    try:
+        found = songs.search(q)
+    except SongError as e:
+        return JSONResponse({"error": e.code}, status_code=429 if e.code == "busy" else 503)
+    return JSONResponse(
+        {
+            "songs": [
+                {"id": s.track_id, "title": s.title, "artist": s.artist, "album": s.album, "preview_url": s.preview_url}
+                for s in found
+            ]
+        },
+        headers={"Cache-Control": "no-store"},
     )
 
 

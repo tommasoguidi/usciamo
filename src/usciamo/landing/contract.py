@@ -14,6 +14,11 @@ from usciamo.landing.registry import TemplateInfo
 LOCALE = "it-IT"
 
 
+def _plays(invite: Invite, template: TemplateInfo) -> bool:
+    """The invite has a song and its template a player for it."""
+    return template.song and invite.has_song
+
+
 def invite_data(invite: Invite, template: TemplateInfo) -> dict:
     """The invite as its template sees it. Ids are opaque strings to templates;
     they stay valid because a published invite is frozen."""
@@ -50,9 +55,7 @@ def invite_data(invite: Invite, template: TemplateInfo) -> dict:
             "limit": template.no_gag_limit,
         },
         "locale": LOCALE,
-        # None, or {"title", "artist"}. The song arrives with its search (PLAN,
-        # phase 4); the key is already part of the contract.
-        "song": None,
+        "song": {"title": invite.song_title, "artist": invite.song_artist} if _plays(invite, template) else None,
         "previous_answer": None
         if response is None
         else {
@@ -70,7 +73,8 @@ def invite_data(invite: Invite, template: TemplateInfo) -> dict:
 
 
 def player_data(invite: Invite, template: TemplateInfo) -> dict | None:
-    """For the SDK alone: {"preview_url", "store_url"} of the invite's song, the
-    clip to play and the page to link, or None when there is nothing to play.
-    Nothing yet: invites get a song with the search of phase 4."""
-    return None
+    """For the SDK alone: where the invite's song is, the clip to play and the
+    page to link, or None when there is nothing to play."""
+    if not _plays(invite, template):
+        return None
+    return {"preview_url": invite.song_preview_url, "store_url": invite.song_store_url}

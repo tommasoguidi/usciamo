@@ -1,8 +1,9 @@
 # scheduler/runner.py
 """Long-running scheduler container.
 
-Jobs: the nightly SQLite backup, then the removal of expired password reset
-links. Answer notifications and invite housekeeping will join them later.
+Jobs: the nightly SQLite backup, the removal of expired password reset links,
+and a check that the songs of the invites still waiting for an answer can
+still be played. Answer notifications will join them later.
 """
 
 import logging
@@ -45,6 +46,41 @@ def run_purge_reset_links():
         db.close()
 
 
+def run_check_songs():
+    """Apple moves a clip now and then. Before a recipient finds a silent
+    invite, ask whether each waiting invite's clip still answers, and look the
+    song up again by its id when it does not."""
+    from usciamo.database.engine import SessionLocal
+    from usciamo.services import invites, songs
+
+    db = SessionLocal()
+    try:
+        fixed = lost = 0
+        for invite in invites.with_song_to_check(db):
+            if songs.still_plays(invite.song_preview_url) is not False:
+                continue
+            try:
+                song = songs.lookup(invite.song_track_id)
+            except songs.SongError:
+                # Apple is not answering: tomorrow night will do.
+                break
+            if song is None:
+                # The song left the store: its player hides itself, the invite works.
+                lost += 1
+            elif invites.refresh_song(invite, song):
+                fixed += 1
+            # A handful of invites, one unhurried call each.
+            time.sleep(1)
+        db.commit()
+        if fixed or lost:
+            logger.info(f"Songs: {fixed} clip(s) found again, {lost} no longer in the store.")
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Song check failed: {e}", exc_info=True)
+    finally:
+        db.close()
+
+
 def wait_for_database(seconds: int = 60) -> None:
     """On a fresh install this container starts a moment before the web one has
     created the database: give it time, or the first backup finds nothing."""
@@ -64,6 +100,7 @@ def main():
 
     schedule.every().day.at("04:15").do(run_backup)
     schedule.every().day.at("04:30").do(run_purge_reset_links)
+    schedule.every().day.at("04:45").do(run_check_songs)
 
     # A container restarted after 04:15 would otherwise skip a day.
     if not todays_backup_path().exists():

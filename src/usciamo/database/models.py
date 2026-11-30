@@ -95,6 +95,15 @@ class Invite(Base):
     allow_custom_slot = Column(Boolean, default=True, nullable=False)
     allow_custom_option = Column(Boolean, default=True, nullable=False)
 
+    # The song the invite plays, if any: an Apple preview found by search
+    # (services/songs.py). The track id is what a clip that has moved is looked
+    # up again by; the two addresses are Apple's, the clip and the store page.
+    song_track_id = Column(Integer, nullable=True)
+    song_title = Column(String, nullable=True)
+    song_artist = Column(String, nullable=True)
+    song_preview_url = Column(String, nullable=True)
+    song_store_url = Column(String, nullable=True)
+
     # Dodges of the No. They can happen before any answer exists, so the count
     # lives here and not on the response.
     no_attempts = Column(Integer, default=0, nullable=False)
@@ -130,6 +139,10 @@ class Invite(Base):
     @property
     def is_archived(self) -> bool:
         return self.archived_at is not None
+
+    @property
+    def has_song(self) -> bool:
+        return self.song_track_id is not None
 
     @property
     def status(self) -> str:
