@@ -24,6 +24,9 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: ui-rounded, system-ui, sans-serif;
+  /* Names, places and notes come from people: a word longer than the screen
+     breaks instead of pushing the page sideways. */
+  overflow-wrap: anywhere;
 }
 
 .card {
@@ -61,7 +64,8 @@ h1:focus, h2:focus { outline: none; }
 .btn-yes { background: var(--pink); font-size: calc(1.1rem + var(--n) * 0.25rem); }
 .btn-no { background: var(--card); font-size: 1rem; }
 
-fieldset { border: 0; margin: 0 0 18px; padding: 0; }
+/* A fieldset is never narrower than its content unless told so. */
+fieldset { min-width: 0; border: 0; margin: 0 0 18px; padding: 0; }
 legend { font-weight: 700; margin-bottom: 8px; }
 .choice {
   display: flex;

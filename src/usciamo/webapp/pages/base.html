@@ -36,7 +36,10 @@
         :root { --tabbar-h: calc(4.25rem + env(safe-area-inset-bottom)); }
     </style>
 </head>
-<body class="bg-bg text-ink min-h-screen font-sans antialiased{% if user %} pb-[var(--tabbar-h)] md:pb-0{% endif %}">
+{# overflow-wrap: names, places and notes are typed by people, and a word longer
+   than the screen (a pasted address, say) breaks instead of pushing the page
+   sideways. #}
+<body class="bg-bg text-ink min-h-screen font-sans antialiased [overflow-wrap:anywhere]{% if user %} pb-[var(--tabbar-h)] md:pb-0{% endif %}">
 {% import "_ui.html" as ui %}
 
 {% if user %}
