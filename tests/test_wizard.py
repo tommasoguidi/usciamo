@@ -240,6 +240,65 @@ def test_with_no_template_to_offer_the_page_says_so(client, db, alice, monkeypat
     assert "Scegli uno stile" in client.get(f"/invites/{invite.id}/review").text
 
 
+# --- Leaving a draft's steps ---
+
+
+def back_arrow(page: str) -> str:
+    return re.search(r'<a href="([^"]+)"[^>]*aria-label="Indietro"', page).group(1)
+
+
+def test_walking_the_steps_a_draft_can_be_saved_and_left_at_any_of_them(client, db, alice):
+    # A new invite has no draft yet: one button, and the arrow goes to the list.
+    new = client.get("/invites/new").text
+    assert ">Avanti</button>" in new and "Salva e vai al riepilogo" not in new and back_arrow(new) == "/"
+
+    invite = make_invite(db, alice)
+    review = f"/invites/{invite.id}/review"
+    for step, before in (("who", review), ("when", f"/invites/{invite.id}/who"), ("what", f"/invites/{invite.id}/when")):
+        page = client.get(f"/invites/{invite.id}/{step}").text
+        assert ">Avanti</button>" in page and ">Salva e vai al riepilogo</button>" in page, step
+        assert back_arrow(page) == before, step
+    # The last step leads to the review anyway.
+    style = client.get(f"/invites/{invite.id}/style").text
+    assert ">Avanti</button>" in style and "Salva e vai al riepilogo" not in style
+
+    # The second button posts then=review after the form's own empty "then": it
+    # wins, in the steps read field by field and in those read as rows.
+    resp = client.post(
+        f"/invites/{invite.id}/who",
+        data={"recipient_name": "Sara", "sender_name": "Ale", "then": ["", "review"]},
+        follow_redirects=False,
+    )
+    assert resp.headers["location"] == review and only_invite(db).recipient_name == "Sara"
+    resp = client.post(
+        f"/invites/{invite.id}/when",
+        data={"slot_date": "2026-12-08", "slot_time": "", "slot_label": "", "then": ["", "review"]},
+        follow_redirects=False,
+    )
+    assert resp.headers["location"] == review and [slot.date.isoformat() for slot in only_invite(db).slots] == ["2026-12-08"]
+    # "Avanti" still leads on.
+    resp = post(client, f"/invites/{invite.id}/who", recipient_name="Sara", sender_name="Ale", then="")
+    assert resp.headers["location"] == f"/invites/{invite.id}/when"
+
+
+def test_a_step_opened_from_the_review_saves_and_goes_back_there(client, db, alice):
+    invite = make_invite(db, alice)
+    review = f"/invites/{invite.id}/review"
+    for step in WIZARD_PAGES[:-1]:
+        page = client.get(f"/invites/{invite.id}/{step}?then=review").text
+        # One button, which says what it does; the arrow leaves without saving.
+        assert ">Salva</button>" in page and ">Avanti</button>" not in page, step
+        assert "Salva e vai al riepilogo" not in page
+        assert back_arrow(page) == review, step
+        # Moving to another step stays in this way of editing.
+        for other in WIZARD_PAGES[:-1]:
+            if other != step:
+                assert f'href="/invites/{invite.id}/{other}?then=review"' in page, (step, other)
+    # A step refused comes back still as an edit from the review.
+    page = client.post(f"/invites/{invite.id}/who", data={"recipient_name": "x" * 99, "sender_name": "Ale", "then": "review"}).text
+    assert "troppo lungo" in page and ">Salva</button>" in page and back_arrow(page) == review
+
+
 # --- Review and publication ---
 
 

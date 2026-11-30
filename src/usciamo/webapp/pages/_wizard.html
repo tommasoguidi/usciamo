@@ -4,18 +4,53 @@
 
 {% set step_names = [("who", "Per chi"), ("when", "Quando"), ("what", "Dove"), ("style", "Stile")] %}
 
-{# The four steps as pills. They become links once the draft exists. #}
-{% macro steps(current, invite=none) %}
+{# A draft is edited in one of two ways. Walking the steps from the first to
+   the last, where "Avanti" leads on (`then` is empty); or opening one step from
+   the review with "Modifica" (`then` is "review"), where the step saves and
+   goes back there. The three macros below keep to whichever it is. #}
+
+{# The four steps as pills. They become links once the draft exists, and stay
+   in the way the draft is being edited. #}
+{% macro steps(current, invite=none, then="") %}
 <nav aria-label="Passi dell'invito" class="grid grid-cols-4 gap-1.5 text-center text-[13px] font-bold">
     {% for key, label in step_names %}
     {% set classes = "py-2 rounded-full border " ~ ("bg-ink border-ink text-bg" if key == current else "bg-surface border-line text-muted") %}
     {% if invite and key != current %}
-    <a href="/invites/{{ invite.id }}/{{ key }}" class="{{ classes }} hover:text-ink transition-colors">{{ label }}</a>
+    <a href="/invites/{{ invite.id }}/{{ key }}{{ '?then=review' if then == 'review' }}" class="{{ classes }} hover:text-ink transition-colors">{{ label }}</a>
     {% else %}
     <span class="{{ classes }}"{% if key == current %} aria-current="step"{% endif %}>{{ label }}</span>
     {% endif %}
     {% endfor %}
 </nav>
+{% endmacro %}
+
+{# The step's title with its back arrow: to the review when the step was
+   opened from it, otherwise to the step before. The first step goes back to
+   the draft's review, or to the list while there is no draft yet. #}
+{% macro header(title, step, invite=none, then="") %}
+{% set keys = step_names | map("first") | list %}
+{% if not invite %}
+{{ ui.back_header(title, "/") }}
+{% elif then == "review" or step == keys[0] %}
+{{ ui.back_header(title, "/invites/%d/review" % invite.id) }}
+{% else %}
+{{ ui.back_header(title, "/invites/%d/%s" % (invite.id, keys[keys.index(step) - 1])) }}
+{% endif %}
+{% endmacro %}
+
+{# The step's buttons. Opened from the review it has one, "Salva". In the walk
+   through the steps "Avanti" leads on, and once the draft exists every step
+   but the last can also be saved and left for the review: the second button
+   posts then=review, which comes after the form's hidden "then" and wins. #}
+{% macro actions(invite=none, then="", last=false) %}
+{% if then == "review" %}
+<button type="submit" class="{{ ui.btn_primary }}">Salva</button>
+{% else %}
+<button type="submit" class="{{ ui.btn_primary }}">Avanti</button>
+{% if invite and not last %}
+<button type="submit" name="then" value="review" class="{{ ui.btn_secondary }}">Salva e vai al riepilogo</button>
+{% endif %}
+{% endif %}
 {% endmacro %}
 
 {% macro cross() %}

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
 {% block header %}
-{% import "_ui.html" as ui %}
-{{ ui.back_header("Stile", "/invites/%d/what" % invite.id) }}
+{% import "_wizard.html" as wizard %}
+{{ wizard.header("Stile", "style", invite, then) }}
 {% endblock %}
 
 {# Plays a song's preview, or stops it: the script below fills in which one. #}
@@ -18,7 +18,7 @@
 {% import "_ui.html" as ui %}
 {% import "_wizard.html" as wizard %}
 <div class="max-w-xl mx-auto px-5 pt-5 space-y-5">
-    {{ wizard.steps("style", invite) }}
+    {{ wizard.steps("style", invite, then) }}
     {% if error %}{{ ui.alert(error) }}{% endif %}
 
     {% if not templates %}
@@ -134,7 +134,7 @@
             </p>
         </section>
 
-        <button type="submit" class="{{ ui.btn_primary }}">Avanti</button>
+        {{ wizard.actions(invite, then, last=true) }}
     </form>
 
     <script>

@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 
 {% block header %}
-{% import "_ui.html" as ui %}
-{{ ui.back_header("Per chi" if invite else "Nuovo invito", "/") }}
+{% import "_wizard.html" as wizard %}
+{{ wizard.header("Per chi" if invite else "Nuovo invito", "who", invite, then) }}
 {% endblock %}
 
 {% block content %}
 {% import "_ui.html" as ui %}
 {% import "_wizard.html" as wizard %}
 <div class="max-w-xl mx-auto px-5 pt-5 space-y-5">
-    {{ wizard.steps("who", invite) }}
+    {{ wizard.steps("who", invite, then) }}
     {% if error %}{{ ui.alert(error) }}{% endif %}
 
     <form method="post" action="{{ '/invites/%d/who' % invite.id if invite else '/invites' }}" class="space-y-5">
@@ -23,7 +23,7 @@
             <textarea name="message" id="message" rows="3" maxlength="{{ message_max }}"
                       placeholder="Ho una domanda per te." class="{{ ui.input_class }}">{{ values.message }}</textarea>
         </div>
-        <button type="submit" class="{{ ui.btn_primary }}">Avanti</button>
+        {{ wizard.actions(invite, then) }}
     </form>
 </div>
 {% endblock %}

@@ -143,17 +143,45 @@
       // The label lets taps through to the page under it; the button takes its own.
       pointerEvents: "auto",
     });
-    close.addEventListener("click", () => leavePreview(back));
+    close.addEventListener("click", () => {
+      // Once: a second tap would be a second step back.
+      close.disabled = true;
+      leavePreview(back);
+    });
+    // Until the page is come back to, kept alive by the browser as it was.
+    addEventListener("pageshow", (event) => {
+      if (event.persisted) close.disabled = false;
+    });
     modePill.append(close);
   }
 
-  // In a browser the preview is a tab of its own, and closing it shows the
-  // panel again. The app on a Home Screen has a single window, and a browser
-  // may refuse to close a tab: then the way out is the invite's own page.
+  // Back to where the creator came from. With a page before this one (the
+  // app on a Home Screen opens the preview in its only window) that is a step
+  // back; without one the preview has a tab of its own, and closing it shows
+  // the panel again. Should neither work, the invite's own page in the panel.
   function leavePreview(back) {
-    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-    if (!standalone) window.close();
-    setTimeout(() => location.assign(back), standalone ? 0 : 200);
+    const fallBack = () => location.assign(back);
+    const canGoBack = window.navigation && typeof navigation.canGoBack === "boolean"
+      ? navigation.canGoBack
+      : history.length > 1;
+    let timer;
+    if (canGoBack) {
+      // A step that stays on this page (a template with history of its own)
+      // is not a way out.
+      addEventListener("popstate", fallBack, { once: true });
+      history.back();
+      // Long enough for the page before to arrive on a slow connection.
+      timer = setTimeout(fallBack, 2500);
+    } else {
+      window.close();
+      timer = setTimeout(fallBack, 300);
+    }
+    // A browser may keep this page alive to come back to: nothing is left to
+    // fire then.
+    addEventListener("pagehide", () => {
+      clearTimeout(timer);
+      removeEventListener("popstate", fallBack);
+    }, { once: true });
   }
 
   // The panel's address of the invite, as the server gives it to its creator:
