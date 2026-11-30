@@ -90,6 +90,13 @@ class Dev(Served):
         return stored
 
 
+@pytest.fixture(autouse=True)
+def same_day(today):
+    """The app's calendar on the day of the page's clock (NOW), so that the
+    invites these tests store keep their dates ahead of them."""
+    assert today == NOW.date()
+
+
 @pytest.fixture(scope="session")
 def chrome():
     sync_api = pytest.importorskip(
