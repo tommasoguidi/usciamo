@@ -301,12 +301,22 @@ def publish_problems(invite: Invite, template: TemplateInfo | None) -> list[str]
     return problems
 
 
+def is_day_of_rest() -> bool:
+    """The easter egg: nothing is published on a Sunday, on the creators'
+    calendar. The draft stays as it is and goes out from Monday."""
+    return today_local().weekday() == 6
+
+
 def publish(invite: Invite, template: TemplateInfo | None) -> None:
     """Make the link live and freeze the invite."""
     _ensure_draft(invite)
     problems = publish_problems(invite, template)
     if problems:
         raise InviteError(problems[0])
+    # Not one of the problems above: the review offers its button as on any
+    # other day, and the refusal is the answer to pressing it.
+    if is_day_of_rest():
+        raise InviteError("day_of_rest")
     invite.template_version = template.version
     invite.published_at = now_utc_naive()
 

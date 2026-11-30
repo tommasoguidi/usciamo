@@ -225,6 +225,31 @@ def test_a_draft_left_until_its_dates_are_gone_cannot_be_published(db, monkeypat
     assert invite.is_draft
 
 
+def test_nothing_is_published_on_a_sunday(db, sunday, monkeypatch):
+    owner = make_user(db)
+    invite = make_invite(db, owner)
+    template = starter_template()
+    # Not a problem of the draft: the review has nothing to say before the try.
+    assert invites.publish_problems(invite, template) == []
+    assert error_code(invites.publish, invite, template) == "day_of_rest"
+    assert invite.is_draft and invite.published_at is None
+    # What the draft lacks comes first: the day is not the answer to that.
+    assert error_code(invites.publish, invites.create_draft(db, owner), None) == "recipient"
+
+    monkeypatch.setattr(invites, "today_local", lambda: sunday + dt.timedelta(days=1))
+    invites.publish(invite, template)
+    assert not invite.is_draft
+
+
+def test_the_day_of_rest_is_sunday_alone(sunday, monkeypatch):
+    assert invites.is_day_of_rest()
+    for days in range(1, 7):
+        monkeypatch.setattr(invites, "today_local", lambda: sunday + dt.timedelta(days=days))
+        assert not invites.is_day_of_rest(), days
+    monkeypatch.setattr(invites, "today_local", lambda: sunday + dt.timedelta(days=7))
+    assert invites.is_day_of_rest()
+
+
 def test_a_published_invite_is_frozen(db):
     invite = make_invite(db, make_user(db), published=True)
     template = starter_template()

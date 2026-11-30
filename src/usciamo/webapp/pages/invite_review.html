@@ -13,6 +13,13 @@
         {{ ui.status_chip(invite.status) }}
     </div>
 
+    {% if resting %}
+    <div class="px-4 py-3 rounded-xl text-sm border bg-peach border-orange-200 text-ink" role="alert">
+        <p class="font-bold">Certe cose non si fanno la domenica.</p>
+        <p>L'invito resta in bozza: riprova da lunedì.</p>
+    </div>
+    {% endif %}
+
     {% if problems %}
     <div class="px-4 py-3 rounded-xl text-sm border bg-red-50 border-red-200 text-red-800" role="alert">
         <p class="font-bold">Prima di pubblicare:</p>

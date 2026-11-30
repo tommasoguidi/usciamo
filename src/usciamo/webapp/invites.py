@@ -417,14 +417,20 @@ def save_style(
 
 @router.get("/invites/{invite_id}/review", response_class=HTMLResponse)
 def review_page(
-    request: Request, invite: Invite = Depends(owned_invite), user: User = Depends(require_user)
+    request: Request,
+    rest: str = "",
+    invite: Invite = Depends(owned_invite),
+    user: User = Depends(require_user),
 ):
     if not invite.is_draft:
         return _to(invite)
     template = catalog.get(invite.template_slug)
     problems = [ERRORS[code] for code in invites.publish_problems(invite, template)]
     return _page(
-        request, "invite_review.html", user, invite=invite, template=template, problems=problems
+        request, "invite_review.html", user, invite=invite, template=template, problems=problems,
+        # `rest` comes with a publication refused for the day: the address may
+        # be opened again on a day that would take it.
+        resting=bool(rest) and invites.is_day_of_rest(),
     )
 
 
@@ -438,10 +444,11 @@ def publish_invite(
         return _to(invite)
     try:
         invites.publish(invite, catalog.get(invite.template_slug))
-    except InviteError:
-        # The review page says what is missing.
+    except InviteError as e:
+        # The review page finds by itself what is missing; that the day is the
+        # wrong one it has to be told.
         db.rollback()
-        return _to(invite, "review")
+        return _to(invite, "review?rest=1" if e.code == "day_of_rest" else "review")
     db.commit()
     return _to(invite)
 

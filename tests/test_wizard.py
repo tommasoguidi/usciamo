@@ -1,6 +1,7 @@
 """The invite pages: the wizard that saves a draft step by step, the review
 that publishes it, the page of a published invite, and the list on the home."""
 
+import datetime as dt
 import re
 
 import pytest
@@ -8,6 +9,7 @@ from conftest import login, make_invite, make_user, starter_template
 
 from usciamo.database.models import Invite, InviteOption, InviteSlot
 from usciamo.landing import catalog
+from usciamo.services import invites
 
 pytestmark = pytest.mark.usefixtures("today")
 
@@ -346,6 +348,37 @@ def test_an_unfinished_draft_is_not_published(client, db, alice):
     assert only_invite(db).is_draft
     # The page of a draft is its review.
     assert client.get(f"/invites/{invite.id}", follow_redirects=False).headers["location"].endswith("/review")
+
+
+def test_on_a_sunday_the_draft_stays_a_draft(client, db, alice, sunday, monkeypatch):
+    invite = make_invite(db, alice)
+    review = f"/invites/{invite.id}/review"
+    # Nothing gives it away: the button is there as on any other day.
+    page = client.get(review).text
+    assert "domenica" not in page and PUBLISH_DISABLED not in page
+
+    resp = post(client, f"/invites/{invite.id}/publish")
+    assert resp.headers["location"] == f"{review}?rest=1"
+    assert only_invite(db).is_draft
+    page = client.get(f"{review}?rest=1").text
+    assert "Certe cose non si fanno la domenica" in page and "resta in bozza" in page
+    assert PUBLISH_DISABLED not in page
+
+    # The same address opened on Monday says nothing, and the button works.
+    monkeypatch.setattr(invites, "today_local", lambda: sunday + dt.timedelta(days=1))
+    assert "domenica" not in client.get(f"{review}?rest=1").text
+    resp = post(client, f"/invites/{invite.id}/publish")
+    assert resp.headers["location"] == f"/invites/{invite.id}"
+    assert only_invite(db).status == "sent"
+
+
+def test_a_draft_with_something_missing_hears_of_that_on_a_sunday_too(client, db, alice, sunday):
+    post(client, "/invites", recipient_name="Sara")
+    invite = only_invite(db)
+    resp = post(client, f"/invites/{invite.id}/publish")
+    assert resp.headers["location"] == f"/invites/{invite.id}/review"
+    page = client.get(f"/invites/{invite.id}/review").text
+    assert "Manca la tua firma" in page and "domenica" not in page
 
 
 def test_a_published_invite_cannot_be_edited_from_the_pages(client, db, alice):

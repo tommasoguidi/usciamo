@@ -61,6 +61,24 @@ def today(monkeypatch):
     return TODAY
 
 
+_is_day_of_rest = invites.is_day_of_rest
+
+
+@pytest.fixture(autouse=True)
+def working_day(monkeypatch):
+    """Publishing is refused on Sundays, and TODAY is one: tests publish on any
+    day they run or pin, except those that ask for `sunday`."""
+    monkeypatch.setattr(invites, "is_day_of_rest", lambda: False)
+
+
+@pytest.fixture
+def sunday(monkeypatch, today):
+    """The day of rest as the app sees it, on the pinned day."""
+    assert today.weekday() == 6
+    monkeypatch.setattr(invites, "is_day_of_rest", _is_day_of_rest)
+    return today
+
+
 def starter_template(**changes):
     """The starter's registry entry (4 dodges, gendered copy), optionally altered."""
     from dataclasses import replace
