@@ -59,6 +59,14 @@
         {% if template.no_gag_limit and invite.gag_enabled %}Il No scappa {{ template.no_gag_limit }} volte prima di funzionare.{% else %}Senza scherzo: il No funziona subito.{% endif %}
         {% if template.gendered_copy %}Parole al {{ {"f": "femminile", "m": "maschile"}.get(invite.recipient_gender, "neutro") }}.{% endif %}
     </p>
+    {# Only what the recipient will hear: a template with no player plays nothing. #}
+    {% if template.song %}
+    {% if invite.has_song %}
+    <p class="text-sm"><span aria-hidden="true">♪ </span>Con <span class="font-semibold">{{ invite.song_title }}</span>, {{ invite.song_artist }}.</p>
+    {% else %}
+    <p class="text-sm text-muted">Senza canzone.</p>
+    {% endif %}
+    {% endif %}
     {% elif invite.template_slug %}
     <p class="text-sm text-muted">Lo stile scelto non è più disponibile.</p>
     {% else %}

@@ -7,9 +7,10 @@
 {% block content %}
 {# Describes what the app keeps, the recipient's side included (first opening,
    answer, dodges). The claim about the technical log rests on the /i/ router
-   in docker-compose.yml and on the redaction in webapp/app.py. Extend the page
-   in the same change that adds anything else: the song preview played from
-   Apple, push subscriptions. #}
+   in docker-compose.yml and on the redaction in webapp/app.py. "La canzone"
+   rests on services/songs.py (searches leave from the server), on the wizard's
+   style step and on the SDK (Apple's host is contacted only at a tap). Extend
+   the page in the same change that adds anything else: push subscriptions. #}
 <div class="max-w-3xl mx-auto px-6 pt-6">
 
     <div class="space-y-6 text-sm leading-relaxed">
@@ -28,8 +29,9 @@
             </p>
             <p class="mt-2">
                 Di ogni invito conserviamo quello che scrivi tu: il nome di chi inviti, la tua
-                firma, il messaggio, le date e i posti che proponi, lo stile scelto. Se lo stile
-                declina qualche parola al maschile o al femminile e tu lo indichi, anche quello.
+                firma, il messaggio, le date e i posti che proponi, lo stile scelto e la canzone,
+                se ne scegli una. Se lo stile declina qualche parola al maschile o al femminile e
+                tu lo indichi, anche quello.
                 Non ti chiediamo email né numero di telefono, né tuoi né di chi inviti: il link
                 lo mandi tu, noi non inviamo nulla a nessuno.
             </p>
@@ -52,13 +54,36 @@
         </div>
 
         <div>
+            <h2 class="text-base font-extrabold mb-2">La canzone</h2>
+            <p>
+                Un invito può avere una canzone: un'anteprima di trenta secondi che arriva da
+                Apple Music. È l'unico contenuto di terze parti, e c'è solo se chi crea l'invito
+                lo vuole.
+            </p>
+            <p class="mt-2">
+                Se crei inviti: quando cerchi una canzone, le parole che scrivi le mandiamo ad
+                Apple dal nostro server, senza dire chi sei, e non le conserviamo. Se ascolti
+                un'anteprima prima di scegliere, è il tuo browser a prenderla da Apple, che vede
+                quindi il tuo indirizzo IP. Dell'invito conserviamo il titolo, l'artista e gli
+                indirizzi dell'anteprima e della pagina del brano su Apple Music.
+            </p>
+            <p class="mt-2">
+                Se hai ricevuto un invito con una canzone: parte al tuo primo tocco sulla pagina,
+                ed è il tuo browser a prenderla da Apple, che vede il tuo indirizzo IP e quale
+                anteprima stai ascoltando, non chi sei né chi ti ha invitato. Prima di quel
+                tocco ad Apple non viene chiesto nulla, e se il primo tocco è su "Senza musica"
+                non le viene chiesto nulla nemmeno dopo.
+            </p>
+        </div>
+
+        <div>
             <h2 class="text-base font-extrabold mb-2">Cookie</h2>
             <p>
                 Un solo cookie di sessione, strettamente necessario, tiene collegato chi crea
                 inviti. Non serve al tracciamento e contiene solo un identificativo della
                 sessione. Per questo tipo di cookie non è richiesto alcun banner di consenso, e
-                non ce ne sono altri. Nessuna analisi del traffico, nessun contenuto di terze
-                parti.
+                non ce ne sono altri. Nessuna analisi del traffico e nessun contenuto di terze
+                parti, tranne l'anteprima della canzone descritta qui sopra.
             </p>
         </div>
 
@@ -78,6 +103,8 @@
             <p>
                 Tutto è conservato su un singolo server ospitato da Hetzner in Germania (UE).
                 I dati non lasciano mai quel server, non vengono condivisi e non vengono venduti.
+                La sola cosa che ne esce sono le parole di una ricerca di canzoni, come detto
+                sopra.
             </p>
         </div>
 

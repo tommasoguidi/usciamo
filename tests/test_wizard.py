@@ -1,6 +1,8 @@
 """The invite pages: the wizard that saves a draft step by step, the review
 that publishes it, the page of a published invite, and the list on the home."""
 
+import re
+
 import pytest
 from conftest import login, make_invite, make_user, starter_template
 
@@ -371,6 +373,16 @@ def test_nuovo_tab_leads_to_the_wizard(client, db, alice):
     assert "bg-blush" not in bar_tab(page, "/invites/new")
 
 
+def test_long_words_break_instead_of_widening_the_page(client, db, alice):
+    # What people type may hold a word longer than a phone is wide (a pasted
+    # address): the panel breaks it, and a fieldset, which by itself is never
+    # narrower than its content, is told it may be.
+    invite = make_invite(db, alice)
+    assert "[overflow-wrap:anywhere]" in re.search(r"<body[^>]*>", client.get("/").text).group()
+    page = client.get(f"/invites/{invite.id}/style").text
+    assert all("min-w-0" in tag for tag in re.findall(r"<fieldset[^>]*>", page))
+
+
 # --- Privacy ---
 
 
@@ -383,5 +395,8 @@ def test_privacy_covers_invites_recipients_and_the_server_log(client):
         "Registro tecnico",
         "indirizzo IP",
         "alle loro risposte",
+        "La canzone",
+        "Apple dal nostro server",
+        "Senza musica",
     ):
         assert text in page, text

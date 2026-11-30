@@ -242,9 +242,9 @@ it, or an invite without a song shows an empty player; and keep it away from
 the bottom centre of the page, where the SDK writes its own label when a
 creator previews the invite.
 
-Creators cannot attach a song yet, so for now a real invite always carries
-null. The dev server gives the sample song above to templates that declare
-`song = true`, and plays a real clip for it.
+A creator attaches a song in the wizard, searching Apple's catalogue, and only
+when the chosen template has a player. The dev server gives the sample song
+above to templates that declare `song = true`, and plays a real clip for it.
 
 ### Answer
 
@@ -334,6 +334,10 @@ them has moved.
   every screen, every piece of it readable, the button first of all. A
   template makes no other sound.
 - **Phones first.** It must work from 320 px wide, with touch, mouse and keyboard.
+  Names, places and notes are typed by people and may hold a word longer than
+  the screen (a pasted address): let it break, with `overflow-wrap: anywhere`,
+  and give a `<fieldset>` `min-width: 0`, since by itself it is never narrower
+  than its content.
 - **Accessible.** Real `<button>`s and `<label>`s, visible focus, text contrast
   of at least 4.5:1, and `prefers-reduced-motion` respected.
 - **Italian copy** for now; the invite's `locale` is there for later.

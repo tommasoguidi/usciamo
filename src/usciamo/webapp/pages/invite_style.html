@@ -5,6 +5,15 @@
 {{ ui.back_header("Stile", "/invites/%d/what" % invite.id) }}
 {% endblock %}
 
+{# Plays a song's preview, or stops it: the script below fills in which one. #}
+{% macro listen_button(track="", preview="", store="", name="") %}
+<button type="button" aria-pressed="false" aria-label="Ascolta l'anteprima{% if name %} di {{ name }}{% endif %}"
+        data-track="{{ track }}" data-preview="{{ preview }}" data-store="{{ store }}"
+        class="song-listen shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-full border border-line text-primary hover:bg-bg active:bg-line/40 aria-pressed:bg-blush aria-pressed:border-blush aria-pressed:text-ink transition-colors">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+</button>
+{% endmacro %}
+
 {% block content %}
 {% import "_ui.html" as ui %}
 {% import "_wizard.html" as wizard %}
@@ -21,16 +30,17 @@
     <form method="post" action="/invites/{{ invite.id }}/style" class="space-y-5">
         <input type="hidden" name="then" value="{{ then }}">
 
-        <fieldset class="space-y-3">
+        {# min-w-0: a fieldset is never narrower than its content unless told so. #}
+        <fieldset class="min-w-0 space-y-3">
             <legend class="{{ ui.label_class }} mb-2">Come si presenta l'invito</legend>
             {% for t in templates %}
             <label class="{{ ui.card }} block p-4 cursor-pointer has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/30">
                 <span class="flex items-start gap-3">
                     <input type="radio" name="template" value="{{ t.slug }}" required
-                           data-gag="{{ t.no_gag_limit }}" data-gendered="{{ 'yes' if t.gendered_copy else 'no' }}"
+                           data-gag="{{ t.no_gag_limit }}" data-gendered="{{ 'yes' if t.gendered_copy else 'no' }}" data-song="{{ 'yes' if t.song else 'no' }}"
                            class="mt-1 w-5 h-5 border-line text-primary focus:ring-primary"{% if t.slug == selected %} checked{% endif %}>
                     <span class="flex-1 min-w-0 space-y-1">
-                        <span class="flex items-center gap-2">
+                        <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span class="text-[15px] font-extrabold">{{ t.name }}</span>
                             <span class="px-2 py-0.5 rounded-full bg-lavender text-violet-900 text-xs font-bold">{{ t.tone }}</span>
                         </span>
@@ -60,7 +70,7 @@
             </label>
         </div>
 
-        <fieldset id="gender-section" class="{{ ui.card }} p-4 space-y-3">
+        <fieldset id="gender-section" class="{{ ui.card }} min-w-0 p-4 space-y-3">
             <legend class="sr-only">Come rivolgersi a chi riceve l'invito</legend>
             <div>
                 <p class="text-[15px] font-semibold">Come ci rivolgiamo a {{ invite.recipient_name or "chi inviti" }}?</p>
@@ -76,6 +86,54 @@
             </div>
         </fieldset>
 
+        {# A song, for the templates with a player. The search is the script's
+           work; what the form posts is the track id, and the server looks the
+           rest up. Nothing is loaded from Apple before a tap on a listen button. #}
+        <section id="song-section" class="{{ ui.card }} p-4 space-y-3">
+            <div>
+                <h2 class="text-[15px] font-semibold">Una canzone, se vuoi</h2>
+                <p class="text-sm text-muted">Chi apre l'invito la sente al primo tocco: trenta secondi da Apple Music, che può fermare quando vuole.</p>
+            </div>
+            <input type="hidden" name="song_id" id="song-id" value="{{ invite.song_track_id or '' }}">
+
+            <div id="song-chosen"{% if not invite.has_song %} hidden{% endif %}>
+                <div class="flex items-center gap-3 p-2.5 rounded-xl bg-bg border border-line">
+                    {{ listen_button(invite.song_track_id or "", invite.song_preview_url or "", invite.song_store_url or "", invite.song_title or "") }}
+                    <span class="flex-1 min-w-0">
+                        <span id="song-chosen-title" class="text-[15px] font-bold leading-snug break-words line-clamp-2">{{ invite.song_title or "" }}</span>
+                        <span id="song-chosen-artist" class="text-sm text-muted leading-snug break-words line-clamp-2">{{ invite.song_artist or "" }}</span>
+                    </span>
+                    <button type="button" id="song-remove" class="shrink-0 h-10 px-3.5 rounded-lg border border-line bg-surface text-xs font-bold text-primary hover:bg-bg active:bg-line/40 transition-colors">Togli</button>
+                </div>
+            </div>
+
+            <div id="song-finder"{% if invite.has_song %} hidden{% endif %}>
+                <label class="sr-only" for="song-search">Cerca una canzone per titolo o artista</label>
+                <input type="search" id="song-search" maxlength="{{ term_max }}" placeholder="Cerca per titolo o artista"
+                       autocomplete="off" autocapitalize="off" enterkeyhint="search" class="{{ ui.input_class }}">
+            </div>
+            <p id="song-status" class="text-sm text-muted px-1 empty:hidden" role="status"></p>
+            <ul id="song-results" class="divide-y divide-line"{% if invite.has_song %} hidden{% endif %}></ul>
+            <template id="song-result">
+                <li class="flex items-center gap-3 py-2.5">
+                    {{ listen_button() }}
+                    <span class="flex-1 min-w-0">
+                        {# Two lines each before anything is cut: several results differ only towards the end. #}
+                        <span class="song-title text-[15px] font-semibold leading-snug break-words line-clamp-2"></span>
+                        <span class="song-artist text-sm text-muted leading-snug break-words line-clamp-2"></span>
+                    </span>
+                    <button type="button" class="song-choose shrink-0 h-10 px-3.5 rounded-lg border border-line text-xs font-bold text-primary hover:bg-bg active:bg-line/40 transition-colors">Scegli</button>
+                </li>
+            </template>
+            {# Apple's terms: its credit, and the song's page in the store next
+               to a preview that plays. #}
+            <p class="text-xs text-muted">
+                Anteprime provided courtesy of iTunes.
+                <a id="song-store" href="https://music.apple.com/" target="_blank" rel="noopener noreferrer" hidden
+                   class="font-semibold text-primary whitespace-nowrap hover:underline underline-offset-4">Ascolta su Apple Music</a>
+            </p>
+        </section>
+
         <button type="submit" class="{{ ui.btn_primary }}">Avanti</button>
     </form>
 
@@ -83,11 +141,200 @@
     (function () {
         var gag = document.getElementById("gag-section");
         var gender = document.getElementById("gender-section");
+        var songSection = document.getElementById("song-section");
         function refresh() {
             var chosen = document.querySelector("input[name=template]:checked");
             gag.hidden = !chosen || chosen.dataset.gag === "0";
             gender.hidden = !chosen || chosen.dataset.gendered !== "yes";
+            songSection.hidden = !chosen || chosen.dataset.song !== "yes";
+            if (songSection.hidden) stop();
         }
+
+        // --- The song ---
+
+        var PLAY = "M8 5.5v13l10.5-6.5z";
+        var STOP = "M7 7h10v10H7z";
+        var field = document.getElementById("song-id");
+        var chosenRow = document.getElementById("song-chosen");
+        var finder = document.getElementById("song-finder");
+        var search = document.getElementById("song-search");
+        var status = document.getElementById("song-status");
+        var results = document.getElementById("song-results");
+        var store = document.getElementById("song-store");
+        var rowTemplate = document.getElementById("song-result");
+        var audio = null;
+        // The track id of the preview that is playing, as on its button.
+        var playing = null;
+
+        function say(text) {
+            status.textContent = text;
+        }
+
+        // Every listen button shows whether it is the one playing, and the link
+        // to the store follows the song that plays.
+        function sync() {
+            var current = null;
+            songSection.querySelectorAll(".song-listen").forEach(function (button) {
+                var on = playing !== null && button.dataset.track === playing;
+                button.setAttribute("aria-pressed", on ? "true" : "false");
+                button.querySelector("path").setAttribute("d", on ? STOP : PLAY);
+                if (on) current = button;
+            });
+            store.hidden = !current;
+            if (current) store.href = current.dataset.store;
+        }
+
+        function stop() {
+            if (audio) audio.pause();
+            playing = null;
+            sync();
+        }
+
+        function listen(button) {
+            if (playing === button.dataset.track) {
+                stop();
+                return;
+            }
+            if (!audio) {
+                // Created at the first tap: until then the browser has not
+                // contacted Apple.
+                audio = new Audio();
+                audio.preload = "none";
+                audio.addEventListener("ended", stop);
+                audio.addEventListener("error", function () {
+                    if (playing === null) return;
+                    stop();
+                    say("Non si riesce a sentire l'anteprima in questo momento.");
+                });
+            }
+            say("");
+            audio.src = button.dataset.preview;
+            playing = button.dataset.track;
+            sync();
+            // A play overtaken by the next one is rejected: nothing to do about it.
+            audio.play().catch(function () {});
+        }
+
+        function describe(button, song) {
+            button.dataset.track = String(song.id);
+            button.dataset.preview = song.preview_url;
+            button.dataset.store = song.store_url;
+            button.setAttribute("aria-label", "Ascolta l'anteprima di " + song.title);
+        }
+
+        function showChosen(yes) {
+            chosenRow.hidden = !yes;
+            finder.hidden = yes;
+            results.hidden = yes;
+        }
+
+        function choose(song) {
+            field.value = song.id;
+            // Always as text: titles come from Apple's catalogue.
+            document.getElementById("song-chosen-title").textContent = song.title;
+            document.getElementById("song-chosen-artist").textContent = song.artist;
+            describe(chosenRow.querySelector(".song-listen"), song);
+            showChosen(true);
+            say("");
+            sync();
+        }
+
+        function remove() {
+            stop();
+            field.value = "";
+            chosenRow.querySelector(".song-listen").dataset.track = "";
+            showChosen(false);
+            search.focus();
+        }
+
+        function show(songs) {
+            // A preview whose row goes away would play with no button to stop
+            // it. The chosen song's own row stays.
+            if (playing !== null && playing !== field.value) stop();
+            results.replaceChildren();
+            songs.forEach(function (song) {
+                var row = rowTemplate.content.firstElementChild.cloneNode(true);
+                row.querySelector(".song-title").textContent = song.title;
+                row.querySelector(".song-artist").textContent = song.album ? song.artist + " · " + song.album : song.artist;
+                describe(row.querySelector(".song-listen"), song);
+                row.querySelector(".song-choose").setAttribute("aria-label", "Scegli " + song.title);
+                row.song = song;
+                results.appendChild(row);
+            });
+        }
+
+        var timer = null;
+        var latest = 0;
+        var asked = null;
+
+        function ask(term) {
+            if (term === asked) return;
+            asked = term;
+            var mine = ++latest;
+            say("Cerco…");
+            fetch("/invites/songs/search", { method: "POST", body: new URLSearchParams({ q: term }) })
+                .then(function (response) {
+                    // A session that ended sends the search to the login page.
+                    if (response.redirected) throw new Error("login");
+                    if (response.status === 429) throw new Error("busy");
+                    if (!response.ok) throw new Error("unavailable");
+                    return response.json();
+                })
+                .then(function (data) {
+                    // An answer overtaken by a later search is dropped.
+                    if (mine !== latest) return;
+                    show(data.songs);
+                    say(data.songs.length ? "" : "Nessuna canzone trovata: prova con titolo e artista.");
+                })
+                .catch(function (e) {
+                    if (mine !== latest) return;
+                    asked = null;
+                    show([]);
+                    say(
+                        e.message === "login" ? "La sessione è scaduta: ricarica la pagina."
+                        : e.message === "busy" ? "Troppe ricerche in questo momento: riprova tra un minuto."
+                        : "La ricerca non risponde in questo momento: riprova tra poco."
+                    );
+                });
+        }
+
+        function typed() {
+            return search.value.trim().replace(/\s+/g, " ");
+        }
+
+        // Searched a moment after the typing stops: Apple allows the whole
+        // server a few searches a minute.
+        search.addEventListener("input", function () {
+            clearTimeout(timer);
+            var term = typed();
+            if (term.length < 2) {
+                latest += 1;
+                asked = null;
+                show([]);
+                say("");
+                return;
+            }
+            timer = setTimeout(function () { ask(term); }, 500);
+        });
+        search.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter") return;
+            // Enter would send the whole step.
+            e.preventDefault();
+            clearTimeout(timer);
+            if (typed().length >= 2) ask(typed());
+        });
+
+        songSection.addEventListener("click", function (e) {
+            var listenButton = e.target.closest(".song-listen");
+            var chooseButton = e.target.closest(".song-choose");
+            if (listenButton) listen(listenButton);
+            else if (chooseButton) choose(chooseButton.closest("li").song);
+            else if (e.target.closest("#song-remove")) remove();
+        });
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) stop();
+        });
+
         document.querySelectorAll("input[name=template]").forEach(function (radio) {
             radio.addEventListener("change", refresh);
         });

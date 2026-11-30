@@ -4,11 +4,14 @@
 
 Each test opens a template under its dev server (sample data, the app's own
 rules, no database) in Chrome at phone size. Without Playwright or Chrome the
-tests are skipped, so the plain `uv run pytest` never depends on them.
+tests are skipped, so the plain `uv run pytest` never depends on them. The few
+tests of the panel's own scripts open the real app instead (`panel`), over the
+tests' in-memory database.
 
 Nothing leaves the machine: the song's clip is answered here, with a second of
-silence, in place of Apple's host. The page's clock is pinned before the dates
-of the samples, so that "mancano N giorni" means the same in a year.
+silence, in place of Apple's host, and so is the stylesheet the panel asks a
+CDN for in development. The page's clock is pinned before the dates of the
+samples, so that "mancano N giorni" means the same in a year.
 """
 
 import io
@@ -32,6 +35,7 @@ NARROW = {"width": 320, "height": 568}
 # The samples' dates start on 2026-12-04.
 NOW = datetime(2026, 11, 29, 12, 0)
 CLIP_HOST = "https://audio-ssl.itunes.apple.com/**"
+STYLES_CDN = "https://cdn.tailwindcss.com/**"
 
 
 def _silence() -> bytes:
@@ -44,16 +48,15 @@ def _silence() -> bytes:
     return clip.getvalue()
 
 
-class Dev:
-    """One template under its dev server, on a port of its own."""
+class Served:
+    """An app on a port of its own, served from a thread of this process."""
 
-    def __init__(self, folder: Path, sample: Path | None):
-        app = devserver.create_app(folder, sample)
+    def __init__(self, app):
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.url = ""
 
-    def start(self) -> "Dev":
+    def start(self):
         self.thread.start()
         deadline = time.monotonic() + 10
         while not self.server.started:
@@ -66,6 +69,13 @@ class Dev:
     def stop(self) -> None:
         self.server.should_exit = True
         self.thread.join(5)
+
+
+class Dev(Served):
+    """One template under its dev server."""
+
+    def __init__(self, folder: Path, sample: Path | None):
+        super().__init__(devserver.create_app(folder, sample))
 
     def answer(self) -> dict | None:
         """The answer the server holds: what the page sent, once accepted."""
@@ -121,6 +131,17 @@ def dev(tmp_path):
 
 
 @pytest.fixture
+def panel():
+    """The real app, panel included, over the tests' in-memory database: what
+    a test stores through `db` is what the pages show."""
+    from usciamo.webapp.app import app
+
+    server = Served(app).start()
+    yield server
+    server.stop()
+
+
+@pytest.fixture
 def phone(chrome):
     """Opens an address on a phone-size page with touch: phone(server.url). The
     page carries what went wrong on it (`page.problems`: console errors, which
@@ -140,6 +161,11 @@ def phone(chrome):
             route.fulfill(status=200, content_type="audio/wav", body=_silence())
 
         context.route(CLIP_HOST, clip)
+        # The panel's pages without their styles: enough for what their scripts do.
+        context.route(
+            STYLES_CDN,
+            lambda route: route.fulfill(status=200, content_type="text/javascript", body="window.tailwind = {};"),
+        )
         page.on("console", lambda message: page.problems.append(message.text) if message.type == "error" else None)
         page.on("pageerror", lambda error: page.problems.append(str(error)))
         page.clock.set_fixed_time(NOW)
@@ -152,5 +178,7 @@ def phone(chrome):
 
 
 def fits_the_width(page) -> bool:
-    """Nothing sticks out sideways: the page does not scroll horizontally."""
-    return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    """Nothing sticks out sideways: the page does not scroll horizontally.
+    Measured against clientWidth: on a phone window.innerWidth grows with
+    whatever sticks out, and would always agree."""
+    return page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")

@@ -71,12 +71,13 @@ Working today:
       that runs from the pen), Pookie (a little heart that pleads while the
       Yes grows) and Elegante (a formal card in its envelope, answered with
       pleasure, maybe or regretfully no, and no gag).
+- [x] A song for the invite: a 30-second preview from Apple Music, found by
+      search in the wizard (the creator can listen before choosing) and
+      played on the recipient's page at their first tap, with a button to
+      keep it silent.
 
 On the way, roughly in this order:
 
-- [ ] A song for the invite: a 30-second preview found by search, played on
-      the recipient's page. The templates already have its player; what is
-      missing is the search in the wizard.
 - [ ] Web Push notifications ("opened", "answered") and an installable panel.
 - [ ] CI validation of template pull requests, and a local MCP server for
       writing templates with an AI assistant.
@@ -85,7 +86,9 @@ A few principles hold throughout:
 
 - **Minimal data.** Creators have a username and a password hash. Recipients
   have only the first name the creator typed and what they answer. No email, no
-  analytics, no trackers, no third-party assets.
+  analytics, no trackers, no third-party assets. The one exception is the
+  song, when the creator wants one: its preview is streamed from Apple by the
+  browser that plays it, and only after a tap.
 - **A real No.** Whatever the joke, the recipient can always decline. Every
   template must respect this, and the creator can switch the gag off for a
   sincere ask.

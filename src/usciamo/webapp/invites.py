@@ -51,6 +51,8 @@ ERRORS = {
     "gender": "Scelta non valida",
     "recipient": "Manca il nome di chi inviti",
     "sender": "Manca la tua firma",
+    "song_gone": "Quella canzone non c'è più su Apple Music: scegline un'altra",
+    "song_unavailable": "Non siamo riusciti a prendere la canzone da Apple Music: riprova tra poco, o vai avanti senza",
 }
 
 
@@ -103,8 +105,9 @@ def _who_page(request, user, invite, values, then="", error=None):
 def search_songs(q: str = Form(""), user: User = Depends(require_user)):
     """Songs for the wizard's search box. A POST, so that the words searched
     stay out of the address and therefore out of the access logs. Each result
-    carries its clip's address, for the creator to listen before choosing; what
-    is saved with an invite is looked up again by id, never taken from the form."""
+    carries its clip's address, for the creator to listen before choosing, and
+    its page in the store, which Apple wants linked next to a preview; what is
+    saved with an invite is looked up again by id, never taken from the form."""
     try:
         found = songs.search(q)
     except SongError as e:
@@ -112,7 +115,10 @@ def search_songs(q: str = Form(""), user: User = Depends(require_user)):
     return JSONResponse(
         {
             "songs": [
-                {"id": s.track_id, "title": s.title, "artist": s.artist, "album": s.album, "preview_url": s.preview_url}
+                {
+                    "id": s.track_id, "title": s.title, "artist": s.artist, "album": s.album,
+                    "preview_url": s.preview_url, "store_url": s.store_url,
+                }
                 for s in found
             ]
         },
@@ -322,14 +328,38 @@ def save_what(
 # --- STEP 4: STILE ---
 
 
+def _save_song(invite: Invite, song_id: str) -> None:
+    """The song the style step posted, as a track id: none, the one the draft
+    already has (kept as it is, without asking Apple again), or a new one. Only
+    the id comes from the form: title and addresses are the ones Apple gave to
+    this server."""
+    song_id = song_id.strip()
+    if not song_id:
+        invites.set_song(invite, None)
+        return
+    if not (song_id.isascii() and song_id.isdigit() and len(song_id) <= 15):
+        raise InviteError("song_gone")
+    track_id = int(song_id)
+    if track_id == invite.song_track_id:
+        return
+    try:
+        invites.set_song(invite, songs.pick(track_id))
+    except SongError as e:
+        raise InviteError("song_gone" if e.code == "gone" else "song_unavailable") from None
+
+
 def _style_page(request, user, invite, selected, gag_enabled, gender, then="", error=None):
     offered = list(catalog.offered().values())
     if selected is None and len(offered) == 1:
         selected = offered[0].slug
-    return _page(
+    response = _page(
         request, "invite_style.html", user, invite=invite, templates=offered, selected=selected,
-        gag_enabled=gag_enabled, gender=gender, then=then, error=error,
+        gag_enabled=gag_enabled, gender=gender, then=then, error=error, term_max=songs.TERM_MAX,
     )
+    # A creator may listen to a preview here, which their browser asks of
+    # Apple: that request does not say which site it comes from.
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @router.get("/invites/{invite_id}/style", response_class=HTMLResponse)
@@ -356,6 +386,7 @@ def save_style(
     template: str = Form(""),
     sincere: str = Form(""),
     gender: str = Form(""),
+    song_id: str = Form(""),
     then: str = Form(""),
 ):
     if not invite.is_draft:
@@ -366,7 +397,12 @@ def save_style(
         if chosen is None:
             raise InviteError("template")
         invites.set_style(invite, chosen, gag_enabled=gag_enabled, recipient_gender=gender or None)
+        # A template with no player has just dropped the song, whatever was posted.
+        if chosen.song:
+            _save_song(invite, song_id)
     except InviteError as e:
+        # The page comes back with the song the draft had: the one that could
+        # not be taken is named by the error.
         db.rollback()
         return _style_page(
             request, user, invite, chosen.slug if chosen else None, gag_enabled, gender, then,

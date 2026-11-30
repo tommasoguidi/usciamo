@@ -1,6 +1,7 @@
-"""The invite's song: searching Apple from the server, keeping a song with an
-invite, handing it to the template and to the SDK, and checking at night that
-its clip still plays. Apple is never reached: its answers are made up here."""
+"""The invite's song: searching Apple from the server, choosing a song in the
+wizard, keeping it with an invite, handing it to the template and to the SDK,
+and checking at night that its clip still plays. Apple is never reached: its
+answers are made up here."""
 
 import urllib.error
 
@@ -9,7 +10,8 @@ from conftest import login, make_invite, make_user, starter_template
 from sqlalchemy import inspect, text
 
 from usciamo.database import engine as db_engine
-from usciamo.landing import contract
+from usciamo.database.models import Invite
+from usciamo.landing import catalog, contract
 from usciamo.scheduler import runner
 from usciamo.services import invites, songs
 from usciamo.services.invites import InviteError
@@ -238,7 +240,10 @@ def test_the_search_answers_the_logged_in_creator(client, db, apple):
     assert resp.status_code == 200 and resp.headers["cache-control"] == "no-store"
     assert resp.json() == {
         "songs": [
-            {"id": 41663237, "title": VOLARE.title, "artist": VOLARE.artist, "album": "Il meglio", "preview_url": CLIP}
+            {
+                "id": 41663237, "title": VOLARE.title, "artist": VOLARE.artist, "album": "Il meglio",
+                "preview_url": CLIP, "store_url": STORE,
+            }
         ]
     }
     # The words go in the body: a GET, which would put them in the address, is not offered.
@@ -255,6 +260,129 @@ def test_the_search_says_when_it_cannot_answer(client, db, apple, monkeypatch):
     monkeypatch.setattr(songs, "MAX_CALLS", 1)
     resp = client.post("/invites/songs/search", data={"q": "un'altra"})
     assert (resp.status_code, resp.json()) == (429, {"error": "busy"})
+
+
+# --- Choosing it, in the wizard ---
+
+
+@pytest.fixture
+def alice(client, db):
+    user = make_user(db, username="alice", password="testpass123")
+    login(client, "alice", "testpass123")
+    return user
+
+
+def save_style(client, invite, **data):
+    return client.post(f"/invites/{invite.id}/style", data={"template": "starter", **data}, follow_redirects=False)
+
+
+def stored(db, invite) -> Invite:
+    db.expire_all()
+    return db.get(Invite, invite.id)
+
+
+def test_the_style_step_offers_a_song_to_templates_with_a_player(client, db, alice):
+    invite = make_invite(db, alice)
+    resp = client.get(f"/invites/{invite.id}/style")
+    assert "Una canzone, se vuoi" in resp.text and 'id="song-search"' in resp.text
+    assert 'data-song="yes"' in resp.text and 'name="song_id" id="song-id" value=""' in resp.text
+    assert "provided courtesy of iTunes" in resp.text
+    # A preview heard here is asked of Apple without saying from which site.
+    assert resp.headers["referrer-policy"] == "no-referrer"
+    # Nothing in the page makes the browser contact the clips' host by itself.
+    assert "audio-ssl.itunes.apple.com" not in resp.text and "<audio" not in resp.text
+
+    invites.set_song(invite, VOLARE)
+    db.commit()
+    page = client.get(f"/invites/{invite.id}/style").text
+    assert f'name="song_id" id="song-id" value="{VOLARE.track_id}"' in page
+    assert VOLARE.title in page and VOLARE.artist in page
+    # The clip's address is there as data, for the listen button to load on a tap.
+    assert f'data-preview="{CLIP}"' in page and f'data-store="{STORE}"' in page
+
+
+def test_choosing_a_song_saves_what_apple_said_of_it(client, db, alice, apple):
+    invite = make_invite(db, alice)
+    apple.answers = {"results": [result()]}
+    client.post("/invites/songs/search", data={"q": "volare"})
+    resp = save_style(client, invite, song_id=str(VOLARE.track_id), sincere="on")
+    assert resp.headers["location"] == f"/invites/{invite.id}/review"
+    invite = stored(db, invite)
+    assert (invite.song_track_id, invite.song_title, invite.song_artist) == (VOLARE.track_id, VOLARE.title, VOLARE.artist)
+    assert (invite.song_preview_url, invite.song_store_url) == (CLIP, STORE)
+    assert not invite.gag_enabled
+    # It was among the results just shown: choosing it cost no second call.
+    assert len(apple.calls) == 1
+
+    # Saved again as it is, Apple is not asked at all, whatever it would say.
+    songs.reset()
+    apple.answers = OSError("no route")
+    assert save_style(client, invite, song_id=str(VOLARE.track_id)).status_code == 303
+    assert stored(db, invite).song_track_id == VOLARE.track_id and len(apple.calls) == 1
+    # No id is no song.
+    save_style(client, invite, song_id="")
+    assert not stored(db, invite).has_song and len(apple.calls) == 1
+
+
+def test_a_song_this_server_has_not_just_seen_is_looked_up(client, db, alice, apple):
+    invite = make_invite(db, alice)
+    apple.answers = {"results": [result()]}
+    # Whatever else the form says of the song is not read: only the id counts.
+    save_style(
+        client, invite, song_id=str(VOLARE.track_id),
+        song_title="Altro", song_preview_url="https://example.com/a.m4a", preview_url="https://example.com/a.m4a",
+    )
+    assert "/lookup?id=41663237" in apple.calls[0]
+    invite = stored(db, invite)
+    assert (invite.song_title, invite.song_preview_url) == (VOLARE.title, CLIP)
+
+
+@pytest.mark.parametrize(
+    ("answers", "song_id", "calls", "message"),
+    [
+        ({"results": []}, "999", 1, "più su Apple Music"),
+        (OSError("no route"), "999", 1, "Non siamo riusciti a prendere la canzone"),
+        ({"results": [result()]}, "abc", 0, "più su Apple Music"),
+        ({"results": [result()]}, "9" * 40, 0, "più su Apple Music"),
+    ],
+)
+def test_a_song_that_cannot_be_taken_leaves_the_draft_as_it_was(client, db, alice, apple, answers, song_id, calls, message):
+    invite = make_invite(db, alice)
+    invites.set_song(invite, VOLARE)
+    db.commit()
+    apple.answers = answers
+    resp = save_style(client, invite, song_id=song_id, sincere="on")
+    assert resp.status_code == 200 and message in resp.text
+    assert len(apple.calls) == calls
+    # The page comes back with the song the draft had, and nothing was saved.
+    assert f'name="song_id" id="song-id" value="{VOLARE.track_id}"' in resp.text
+    invite = stored(db, invite)
+    assert invite.song_track_id == VOLARE.track_id and invite.gag_enabled
+
+
+def test_a_template_with_no_player_takes_no_song_from_the_form(client, db, alice, apple, monkeypatch):
+    invite = make_invite(db, alice)
+    invites.set_song(invite, VOLARE)
+    db.commit()
+    silent = starter_template(song=False)
+    monkeypatch.setattr(catalog, "get", lambda slug: silent if slug == "starter" else None)
+    monkeypatch.setattr(catalog, "offered", lambda: {"starter": silent})
+    assert 'data-song="no"' in client.get(f"/invites/{invite.id}/style").text
+    apple.answers = {"results": [result()]}
+    assert save_style(client, invite, song_id=str(VOLARE.track_id)).status_code == 303
+    assert not stored(db, invite).has_song and apple.calls == []
+
+
+def test_the_song_is_on_the_review_and_on_the_invites_page(client, db, alice):
+    invite = make_invite(db, alice)
+    assert "Senza canzone." in client.get(f"/invites/{invite.id}/review").text
+    invites.set_song(invite, VOLARE)
+    db.commit()
+    page = client.get(f"/invites/{invite.id}/review").text
+    assert VOLARE.title in page and VOLARE.artist in page and "Senza canzone." not in page
+    client.post(f"/invites/{invite.id}/publish")
+    page = client.get(f"/invites/{invite.id}").text
+    assert VOLARE.title in page and VOLARE.artist in page
 
 
 # --- At night ---
