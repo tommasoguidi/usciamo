@@ -271,6 +271,10 @@ textarea { resize: none; }
   font-size: 0.95rem;
   line-height: 1.25;
 }
+/* Not on the opening: there the heart is alone, and nothing can sound. The
+   SDK starts no song whose player is out of sight, so the first tap that
+   counts is the first on the question, with the player and its way out there. */
+body[data-showing="opening"] .song { display: none; }
 /* The card itself, drawn behind the first two rows. */
 .song::before {
   content: "";

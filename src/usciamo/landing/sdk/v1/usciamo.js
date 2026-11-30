@@ -260,9 +260,16 @@
   }
 
   function startSong() {
-    // No sound without a visible way to stop it.
+    // No sound without a visible way to stop it. A template may bring the
+    // player up after its opening: the tap that does starts nothing, the next
+    // one will. Only a player still out of sight once that tap is over (its
+    // click comes a moment after its pointerup) is worth telling an author.
     if (song.slot.getClientRects().length === 0) {
-      note("La canzone non parte: l'elemento data-usciamo-song non è visibile");
+      setTimeout(() => {
+        if (song && song.state === "waiting" && song.slot.getClientRects().length === 0) {
+          note("La canzone non parte: l'elemento data-usciamo-song non è visibile");
+        }
+      }, 400);
       return;
     }
     if (!song.audio) {

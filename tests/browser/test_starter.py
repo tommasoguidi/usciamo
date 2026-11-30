@@ -133,6 +133,18 @@ def test_the_song_waits_for_the_first_tap(dev, phone):
     assert page.problems == []
 
 
+def test_a_player_kept_out_of_sight_plays_nothing_and_the_author_is_told(dev, phone):
+    server = dev("starter")
+    page = phone(server.url)
+    expect(page.locator("#ask h1")).to_be_visible()
+    page.add_style_tag(content=f"{SONG} {{ display: none !important; }}")
+    page.locator("#ask h1").tap()
+    # Said on the page, under the dev server, once the tap is over.
+    expect(page.get_by_role("alert").filter(has_text="La canzone non parte")).to_be_visible()
+    assert page.clip_requests == []
+    expect(page.locator(SONG)).to_have_attribute("data-state", "waiting")
+
+
 def test_senza_musica_declines_the_song_before_it_sounds(dev, phone):
     server = dev("starter")
     page = phone(server.url)
@@ -170,6 +182,9 @@ def test_every_template_keeps_the_credit_in_sight(dev, phone, template):
     server = dev(template)
     page = phone(server.url, viewport=NARROW)
     song = page.locator(SONG)
+    if template == "pookie":
+        # Its heart knocks alone: the player comes with the question.
+        page.locator("#open").tap()
     expect(song).to_be_visible()
     for piece in ("toggle", "title", "artist", "link", "credit"):
         expect(song.locator(f".usciamo-song-{piece}")).to_be_visible()

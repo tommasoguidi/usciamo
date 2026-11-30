@@ -10,7 +10,9 @@
 <script src="/sdk/v1/usciamo.js"></script>
 <script src="main.js" defer></script>
 </head>
-<body>
+<!-- data-showing names the screen in view (main.js keeps it): style.css
+     keeps the song's player out of the opening with it. -->
+<body data-showing="opening">
 <!-- The little heart in its moods, drawn once here and used below. -->
 <svg class="defs" aria-hidden="true">
   <symbol id="heart-hopeful" viewBox="0 0 200 180">
@@ -87,7 +89,8 @@
 <!-- Hidden until main.js knows what to show. -->
 <main hidden>
 
-  <!-- The heart knocks first: a tap here is what lets the song start. -->
+  <!-- The heart knocks first, alone. The song's player comes with the
+       question, and the song with the first tap after that. -->
   <section id="opening" data-screen>
     <p class="tag">per <span data-recipient></span></p>
     <h1 tabindex="-1" class="psst">Psst!</h1>

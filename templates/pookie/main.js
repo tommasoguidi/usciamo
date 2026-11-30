@@ -64,6 +64,8 @@ function show(id) {
   for (const screen of document.querySelectorAll("[data-screen]")) {
     screen.hidden = screen.id !== id;
   }
+  // For the styles: the song's player stays out of the opening.
+  document.body.dataset.showing = id;
   $("main").hidden = false;
   fitNames();
   window.scrollTo(0, 0);

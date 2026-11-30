@@ -234,15 +234,54 @@ def test_a_send_that_fails_can_be_tried_again(dev, phone):
     expect(page.locator("#done")).to_be_visible()
 
 
-def test_the_song_starts_at_the_hearts_knock(dev, phone):
+def test_the_heart_knocks_alone_and_the_song_comes_with_the_question(dev, phone):
     server = dev("pookie")
     page = phone(server.url)
     song = page.locator("[data-usciamo-song]")
-    expect(song).to_be_visible()
+    expect(page.locator("#opening")).to_be_visible()
+    # No player on the opening, though the invite has a song.
+    expect(song).to_be_hidden()
     expect(song).to_have_attribute("data-state", "waiting")
     page.locator("#open").tap()
+    # It comes up with the question, still silent: the tap that brought it started nothing.
+    expect(page.locator("#ask")).to_be_visible()
+    expect(song).to_be_visible()
+    expect(song.locator(".usciamo-song-toggle")).to_have_text("Senza musica")
+    page.wait_for_timeout(600)
+    assert page.clip_requests == []
+    expect(song).to_have_attribute("data-state", "waiting")
+    # Nothing an author should be told: the player is where it should be.
+    expect(page.get_by_text("La canzone non parte")).to_have_count(0)
+    # The first tap with the player in view starts it.
+    page.locator("#ask .question").tap()
     expect(song).to_have_attribute("data-state", "playing")
     assert page.problems == []
+
+
+def test_the_song_can_be_declined_before_it_sounds_and_stays_with_the_endings(dev, phone):
+    server, page = asked(dev, phone)
+    song = page.locator("[data-usciamo-song]")
+    song.locator(".usciamo-song-toggle").tap()
+    page.locator("#yes").tap()
+    expect(page.locator("#pick")).to_be_visible()
+    expect(song).to_be_visible()
+    expect(song).to_have_attribute("data-state", "paused")
+    assert page.clip_requests == []
+
+
+def test_someone_coming_back_finds_the_player_with_their_answer(dev, phone):
+    server, page = asked(dev, phone)
+    page.locator("#no").tap()
+    for _ in range(5):
+        page.wait_for_timeout(APART)
+        page.locator("#no").tap()
+    expect(page.locator("#declined")).to_be_visible()
+    server.wait_for_answer()
+    page.reload()
+    # No opening this time: the ending, and the player with it from the start.
+    expect(page.locator("#declined")).to_be_visible()
+    expect(page.locator("[data-usciamo-song]")).to_be_visible()
+    expect(page.locator("[data-usciamo-song]")).to_have_attribute("data-state", "waiting")
 
 
 def test_a_link_with_no_invite_behind_it_says_so(dev, phone):
