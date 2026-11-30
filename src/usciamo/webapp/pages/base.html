@@ -7,6 +7,12 @@
     <title>usciamo?</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <meta name="theme-color" content="#fff6f8">
+    <!-- An app one can keep on the Home Screen, which is also where an iPhone
+         accepts notifications from. -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="usciamo?">
     {% if tailwind_dev %}
     <!-- DEV: Tailwind CDN (run `npm run watch:css` instead to use the link below).
          Keep this config in sync with tailwind.config.js. -->
@@ -103,5 +109,16 @@
 <main class="pb-12">
 {% block content %}{% endblock %}
 </main>
+{% if user %}
+<script>
+// The service worker shows the notifications (Impostazioni › Notifiche) and
+// does nothing else. Only who is logged in gets one: a recipient never does.
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js").catch(function () {});
+    });
+}
+</script>
+{% endif %}
 </body>
 </html>

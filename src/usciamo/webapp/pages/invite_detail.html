@@ -36,6 +36,33 @@
         {% else %}
         <h2 class="text-base font-extrabold">In attesa</h2>
         {{ inv.waiting(invite) }}
+        {% if push_configured() %}
+        {# Shown by its script where this device could be notified and is not:
+           on an iPhone that also means in Safari, where the page it leads to
+           says how to get there. The wrapper carries "hidden" and nothing else. #}
+        <div id="push-nudge" hidden>
+            <p class="text-sm text-muted">
+                Vuoi saperlo subito, quando lo apre e quando risponde?
+                <a href="/settings/notifications" class="font-semibold text-primary hover:underline underline-offset-4">Attiva le notifiche</a>.
+            </p>
+            <script>
+            (function () {
+                var nudge = document.getElementById("push-nudge");
+                var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+                if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+                    nudge.hidden = !isIOS;
+                    return;
+                }
+                if (Notification.permission === "denied") return;
+                navigator.serviceWorker.ready
+                    .then(function (registration) { return registration.pushManager.getSubscription(); })
+                    .then(function (subscription) { nudge.hidden = Boolean(subscription); })
+                    .catch(function () {});
+            })();
+            </script>
+        </div>
+        {% endif %}
         {% endif %}
         {{ inv.dodges(invite) }}
     </section>

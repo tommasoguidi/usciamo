@@ -2,8 +2,9 @@
 """Long-running scheduler container.
 
 Jobs: the nightly SQLite backup, the removal of expired password reset links,
-and a check that the songs of the invites still waiting for an answer can
-still be played. Answer notifications will join them later.
+a check that the songs of the invites still waiting for an answer can still be
+played, and, every few seconds, the notifications owed to creators ("opened",
+"answered"), which the web container only notes down.
 """
 
 import logging
@@ -18,6 +19,8 @@ logging.basicConfig(
     format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+NOTIFY_EVERY_SECONDS = 10
 
 
 def run_backup():
@@ -81,6 +84,24 @@ def run_check_songs():
         db.close()
 
 
+def run_notifications():
+    """Deliver the notifications the web container noted (services.notifications)."""
+    from usciamo.database.engine import SessionLocal
+    from usciamo.services import notifications
+
+    db = SessionLocal()
+    try:
+        sent = notifications.send_pending(db)
+        db.commit()
+        if sent:
+            logger.info(f"Sent {sent} notification(s).")
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Notifications failed: {e}", exc_info=True)
+    finally:
+        db.close()
+
+
 def wait_for_database(seconds: int = 60) -> None:
     """On a fresh install this container starts a moment before the web one has
     created the database: give it time, or the first backup finds nothing."""
@@ -101,6 +122,14 @@ def main():
     schedule.every().day.at("04:15").do(run_backup)
     schedule.every().day.at("04:30").do(run_purge_reset_links)
     schedule.every().day.at("04:45").do(run_check_songs)
+
+    from usciamo.services import notifications
+
+    if notifications.configured():
+        # A creator is waiting for these: seconds, not minutes.
+        schedule.every(NOTIFY_EVERY_SECONDS).seconds.do(run_notifications)
+    else:
+        logger.info("Notifications are off: no VAPID keys (or no subject) in the environment.")
 
     # A container restarted after 04:15 would otherwise skip a day.
     if not todays_backup_path().exists():

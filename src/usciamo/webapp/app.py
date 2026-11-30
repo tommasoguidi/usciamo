@@ -18,7 +18,7 @@ from usciamo.database.engine import get_db, init_db
 from usciamo.database.models import PasswordResetToken, SignupCode, User
 from usciamo.landing import catalog
 from usciamo.landing.routes import router as landing_router
-from usciamo.services import invites, password_reset
+from usciamo.services import invites, notifications, password_reset
 from usciamo.webapp.auth import (
     PASSWORD_ERRORS,
     RedirectToLogin,
@@ -32,6 +32,7 @@ from usciamo.webapp.auth import (
     verify_password,
 )
 from usciamo.webapp.invites import router as invites_router
+from usciamo.webapp.notifications import router as notifications_router
 from usciamo.webapp.templating import WEBAPP_DIR, pages
 
 logging.basicConfig(
@@ -83,6 +84,7 @@ app.add_middleware(
 )
 app.mount("/static", StaticFiles(directory=str(WEBAPP_DIR / "static")), name="static")
 app.include_router(invites_router)
+app.include_router(notifications_router)
 app.include_router(landing_router)
 
 
@@ -202,7 +204,18 @@ def signup(
 
 
 @app.post("/logout")
-def logout(request: Request):
+def logout(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    endpoint: str = Form(""),
+):
+    # The page says which push subscription is this browser's, if it has one:
+    # a device that is logged out is no longer notified. Logging in again on
+    # it brings the notifications back (the list's page sees to that).
+    if user and endpoint:
+        notifications.unsubscribe(db, user, endpoint)
+        db.commit()
     request.session.clear()
     return RedirectResponse("/login", status_code=303)
 
@@ -213,6 +226,7 @@ def logout_everywhere(
 ):
     """Invalidate every session of this account, this one included."""
     user.session_version += 1
+    notifications.forget_devices(db, user.id)
     db.commit()
     request.session.clear()
     return RedirectResponse("/login", status_code=303)
@@ -239,6 +253,9 @@ def change_password(
         return RedirectResponse(f"/settings/password?pw={problem}", status_code=303)
     user.hashed_password = hash_password(new_password)
     user.session_version += 1
+    # Devices logged out here stop being notified; this one is found again at
+    # its next visit of the list.
+    notifications.forget_devices(db, user.id)
     db.commit()
     # Every other device is logged out; this one moves to the new version.
     start_session(request, user)
@@ -287,6 +304,7 @@ def reset_password(
         )
     user.hashed_password = hash_password(new_password)
     user.session_version += 1
+    notifications.forget_devices(db, user.id)
     db.commit()
     start_session(request, user)
     logger.info(f"Password of '{user.username}' reset through a reset link.")
@@ -344,7 +362,9 @@ def settings_page(request: Request, db: Session = Depends(get_db), user: User = 
             "users": db.query(User).count(),
         }
     return pages.TemplateResponse(
-        request=request, name="settings.html", context={"user": user, "admin": admin}
+        request=request,
+        name="settings.html",
+        context={"user": user, "admin": admin, "devices": len(notifications.devices(db, user))},
     )
 
 
@@ -453,6 +473,7 @@ def _purge_user(db, target: User) -> None:
     """Remove a user and everything attached to them: their invites go with
     the answers they received. Used signup codes keep their audit trail,
     detached from the account."""
+    notifications.forget_user(db, target.id)
     invites.delete_all_of(db, target.id)
     db.query(PasswordResetToken).filter(PasswordResetToken.user_id == target.id).delete()
     db.query(PasswordResetToken).filter(PasswordResetToken.created_by == target.id).update(

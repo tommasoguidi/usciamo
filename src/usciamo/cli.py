@@ -3,6 +3,7 @@
 On the server:   docker compose exec web usciamo-admin reset-link <username>
 In a checkout:   uv run usciamo-admin templates new <slug>
                  uv run usciamo-admin templates dev <slug>
+                 uv run usciamo-admin vapid-keys
 """
 
 import argparse
@@ -37,6 +38,27 @@ def reset_link(username: str) -> int:
         return 0
     finally:
         db.close()
+
+
+def vapid_keys() -> int:
+    """Print a new VAPID key pair for push notifications, as .env lines."""
+    import base64
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    private = key.private_numbers().private_value.to_bytes(32, "big")
+    public = key.public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+    )
+
+    def b64(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+    print(f"VAPID_PUBLIC_KEY={b64(public)}")
+    print(f"VAPID_PRIVATE_KEY={b64(private)}")
+    return 0
 
 
 def templates_list() -> int:
@@ -131,6 +153,11 @@ def main(argv: list[str] | None = None) -> int:
         help="print a password reset link for a user (also the way back in for a locked-out admin)",
     )
     cmd.add_argument("username")
+    commands.add_parser(
+        "vapid-keys",
+        help="print a new key pair for push notifications, to paste into .env (once: "
+        "a new pair cuts off every device subscribed so far)",
+    )
 
     tpl = commands.add_parser("templates", help="list, validate or create invite templates")
     tpl_commands = tpl.add_subparsers(dest="templates_command", required=True)
@@ -149,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "reset-link":
         return reset_link(args.username)
+    if args.command == "vapid-keys":
+        return vapid_keys()
     if args.templates_command == "list":
         return templates_list()
     if args.templates_command == "validate":

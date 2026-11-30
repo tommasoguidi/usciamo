@@ -22,6 +22,16 @@ SESSION_HTTPS_ONLY: bool = os.getenv("SESSION_HTTPS_ONLY", "true").lower() == "t
 ADMIN_USERNAME: str = os.getenv("ADMIN_USERNAME", "")
 ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD", "")
 
+# Push notifications (Web Push). The VAPID key pair, base64url, made once by
+# `usciamo-admin vapid-keys`; without it the app runs with notifications off.
+# The subject is the contact the browsers' push services ask of a sender, a
+# https: or mailto: address: by default the site itself, when it is on https.
+VAPID_PUBLIC_KEY: str = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY: str = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+VAPID_SUBJECT: str = os.getenv("VAPID_SUBJECT", "").strip() or (
+    WEBAPP_URL if WEBAPP_URL.startswith("https://") else ""
+)
+
 # Backups
 BACKUP_DIR: str = os.getenv("BACKUP_DIR", "./backups")
 BACKUP_KEEP: int = int(os.getenv("BACKUP_KEEP", 14))

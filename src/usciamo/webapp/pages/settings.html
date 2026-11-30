@@ -11,6 +11,8 @@
     <p class="px-1 text-sm text-muted">Collegato come <span class="font-bold text-ink">{{ user.username }}</span>.</p>
 
     {% call ui.group("Account") %}
+        {{ ui.row("/settings/notifications", "Notifiche", "bell",
+                  detail=(devices ~ " dispositiv" ~ ("o" if devices == 1 else "i")) if devices else "spente") }}
         {{ ui.row("/settings/password", "Password e dispositivi", "key") }}
         {{ ui.row("/settings/delete", "Elimina account", "trash", danger=true) }}
     {% endcall %}
@@ -28,8 +30,30 @@
     {% endcall %}
     {% endif %}
 
+    {# Shown in a browser, not inside the app once it is on the Home Screen. #}
+    <p id="install-hint" class="px-1 text-sm text-muted">
+        Puoi tenere usciamo sulla schermata Home, come un'app: su iPhone apri il sito in Safari,
+        tocca Condividi e poi «Aggiungi alla schermata Home»; su Android, dal menu del browser,
+        «Aggiungi a schermata Home» o «Installa app».
+    </p>
+    <style>@media (display-mode: standalone) { #install-hint { display: none; } }</style>
+
     <form action="/logout" method="POST">
+        {# Filled by the script: the push subscription of this browser, so that
+           a device that logs out stops being notified. #}
+        <input type="hidden" name="endpoint" id="logout-endpoint" value="">
         <button type="submit" class="{{ ui.btn_secondary }}">Esci</button>
     </form>
 </div>
+<script>
+(function () {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    navigator.serviceWorker.ready
+        .then(function (registration) { return registration.pushManager.getSubscription(); })
+        .then(function (subscription) {
+            if (subscription) document.getElementById("logout-endpoint").value = subscription.endpoint;
+        })
+        .catch(function () {});
+})();
+</script>
 {% endblock %}

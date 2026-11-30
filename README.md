@@ -75,10 +75,13 @@ Working today:
       search in the wizard (the creator can listen before choosing) and
       played on the recipient's page at their first tap, with a button to
       keep it silent.
+- [x] Notifications for the creator when the invite is opened and when the
+      answer arrives (Web Push, switched on device by device), and a panel
+      that can be kept on the phone's Home Screen like an app. A notification
+      says that an answer came, never which: that is for the creator to open.
 
 On the way, roughly in this order:
 
-- [ ] Web Push notifications ("opened", "answered") and an installable panel.
 - [ ] CI validation of template pull requests, and a local MCP server for
       writing templates with an AI assistant.
 
@@ -88,7 +91,9 @@ A few principles hold throughout:
   have only the first name the creator typed and what they answer. No email, no
   analytics, no trackers, no third-party assets. The one exception is the
   song, when the creator wants one: its preview is streamed from Apple by the
-  browser that plays it, and only after a tap.
+  browser that plays it, and only after a tap. Notifications, off until a
+  creator turns them on, travel through the push service of the browser's
+  maker, encrypted for the device alone.
 - **A real No.** Whatever the joke, the recipient can always decline. Every
   template must respect this, and the creator can switch the gag off for a
   sincere ask.
@@ -182,6 +187,11 @@ Good to know:
   database: copy them elsewhere if the data matters to you.
 - **Private templates**: mount a folder into the web container and list it in
   `EXTRA_TEMPLATES_DIRS`.
+- **Notifications**: off until the server has a VAPID key pair. Make one with
+  `docker compose run --rm web usciamo-admin vapid-keys`, paste its two lines
+  into `.env` and run `docker compose up -d`. Do it once: a new pair cuts off
+  every device subscribed so far. They need the site on HTTPS; an iPhone
+  accepts them only from the app added to the Home Screen.
 
 ## Development
 

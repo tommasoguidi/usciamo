@@ -1,6 +1,7 @@
 # database/models.py
 """Accounts, and the invites creators build: an invite with the dates and the
-places or activities it proposes, and the one answer its recipient gives."""
+places or activities it proposes, and the one answer its recipient gives. Then
+the devices a creator is notified on, and the notifications owed to them."""
 
 import secrets
 
@@ -30,6 +31,10 @@ class User(Base):
     # Copied into the session at login; bumping it (password change or reset,
     # "Esci ovunque") invalidates every session issued before.
     session_version = Column(Integer, default=0, server_default="0", nullable=False)
+    # Which notifications the creator wants, on whichever devices they
+    # switched them on (services/notifications.py).
+    notify_opened = Column(Boolean, default=True, server_default="1", nullable=False)
+    notify_answered = Column(Boolean, default=True, server_default="1", nullable=False)
 
     codes_created = relationship(
         "SignupCode", foreign_keys="SignupCode.created_by", back_populates="creator"
@@ -226,3 +231,46 @@ class InviteResponse(Base):
     def pending(self) -> bool:
         """Nothing is settled yet: the proposal waits for the creator's yes."""
         return self.has_proposal and self.accepted_at is None
+
+
+class PushSubscription(Base):
+    """One browser, or installed app, in which a creator switched notifications
+    on (Web Push). `endpoint` is the address its push service gave it; p256dh
+    and auth are the keys that encrypt a notification for that device alone.
+    `device` is a coarse label for the list (iPhone, Android): the full
+    User-Agent is not kept."""
+
+    __tablename__ = "push_subscriptions"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    endpoint = Column(String, unique=True, nullable=False)
+    p256dh = Column(String, nullable=False)
+    auth = Column(String, nullable=False)
+    device = Column(String, nullable=True)
+    created_at = Column(DateTime, default=now_utc_naive, nullable=False)
+    last_success_at = Column(DateTime, nullable=True)
+
+
+class Notification(Base):
+    """A notification owed to a creator about one of their invites: written
+    when the thing happens, sent by the scheduler a few seconds later and then
+    deleted, as it is when it is given up on. What it says is decided when it
+    is sent, from the invite as it is then."""
+
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    invite_id = Column(
+        Integer, ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind = Column(String, nullable=False)  # opened | answered | changed
+    created_at = Column(DateTime, default=now_utc_naive, nullable=False)
+    # Failed deliveries so far, and when the last one was: a retry waits.
+    attempts = Column(Integer, default=0, nullable=False)
+    tried_at = Column(DateTime, nullable=True)

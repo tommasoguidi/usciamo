@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 
 from usciamo.config import WEBAPP_URL
-from usciamo.services import clock
+from usciamo.services import clock, notifications
 
 WEBAPP_DIR = Path(__file__).parent
 
@@ -28,6 +28,8 @@ pages.env.globals.update(
     tailwind_dev=not _tailwind_css.exists(),
     css_version=asset_version(_tailwind_css),
     webapp_url=WEBAPP_URL,
+    # Called by the pages, so that it follows the configuration as it is.
+    push_configured=notifications.configured,
 )
 
 # Italian dates by hand: the copy must not depend on the server's locale.

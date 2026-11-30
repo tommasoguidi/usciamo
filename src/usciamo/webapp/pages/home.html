@@ -75,5 +75,25 @@
     <p class="pt-3 text-center"><a href="/?f=archived" class="text-sm font-semibold text-muted hover:text-ink hover:underline underline-offset-4">Archiviati ({{ archived_count }})</a></p>
     {% endif %}
 </div>
+{% if push_configured() %}
+<script>
+// A device with notifications on says so at every visit of the list: after a
+// new login, a changed password or a subscription the browser renewed, the
+// server's copy is this device's again.
+(function () {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+    navigator.serviceWorker.ready
+        .then(function (registration) { return registration.pushManager.getSubscription(); })
+        .then(function (subscription) {
+            if (!subscription) return;
+            return fetch("/notifications/subscribe", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription.toJSON())
+            });
+        })
+        .catch(function () {});
+})();
+</script>
+{% endif %}
 {% include "_share.html" %}
 {% endblock %}

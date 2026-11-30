@@ -358,10 +358,13 @@ def delete_all_of(db: Session, owner_id: int) -> int:
 # --- The recipient's side: seen, dodges, the answer ---
 
 
-def mark_seen(invite: Invite) -> None:
-    """Record the first time the invite was opened; later opens change nothing."""
-    if invite.first_opened_at is None:
-        invite.first_opened_at = now_utc_naive()
+def mark_seen(invite: Invite) -> bool:
+    """Record the first time the invite was opened; later opens change
+    nothing. True if this was that first time."""
+    if invite.first_opened_at is not None:
+        return False
+    invite.first_opened_at = now_utc_naive()
+    return True
 
 
 def set_dodges(invite: Invite, template: TemplateInfo, count: object) -> None:

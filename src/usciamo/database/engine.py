@@ -70,6 +70,16 @@ def _run_migrations():
             if column not in present:
                 connection.execute(text(f"ALTER TABLE invites ADD COLUMN {column} {kind}"))
 
+    # 3. users.notify_*: which notifications a creator wants. On for everyone:
+    # nothing is sent until a device subscribes.
+    present = {c["name"] for c in inspector.get_columns("users")}
+    with engine.begin() as connection:
+        for column in ("notify_opened", "notify_answered"):
+            if column not in present:
+                connection.execute(
+                    text(f"ALTER TABLE users ADD COLUMN {column} BOOLEAN NOT NULL DEFAULT 1")
+                )
+
 
 def seed_admin():
     """Bootstrap the admin account from ADMIN_USERNAME / ADMIN_PASSWORD.

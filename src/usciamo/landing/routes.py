@@ -31,7 +31,7 @@ from usciamo.database.engine import get_db
 from usciamo.database.models import Invite, User
 from usciamo.landing import catalog, contract
 from usciamo.landing.registry import ENTRY
-from usciamo.services import invites
+from usciamo.services import invites, notifications
 from usciamo.services.invites import InviteError
 from usciamo.webapp.auth import get_current_user
 
@@ -247,6 +247,15 @@ def _target(db: Session, token: str, user: User | None):
     return invite, template, mode == "live"
 
 
+def _answer_state(invite) -> tuple | None:
+    """What the recipient has answered so far, to tell a new answer from the
+    same one sent again."""
+    answer = invite.response
+    if answer is None:
+        return None
+    return (answer.answer, answer.slot_id, answer.custom_slot, answer.option_id, answer.custom_option, answer.note)
+
+
 @router.post("/i/{token}/seen")
 def report_seen(
     token: str, db: Session = Depends(get_db), user: User | None = Depends(get_current_user)
@@ -258,7 +267,8 @@ def report_seen(
         return target
     invite, _template, record = target
     if record:
-        invites.mark_seen(invite)
+        if invites.mark_seen(invite):
+            notifications.owe(db, invite, "opened")
         db.commit()
     return _done()
 
@@ -285,7 +295,10 @@ def report_dodge(
         db.rollback()
         return _error(e.code, 422)
     if record:
-        invites.mark_seen(invite)
+        # A dodge is proof enough that the invite was opened, should the
+        # page's own notice have been lost.
+        if invites.mark_seen(invite):
+            notifications.owe(db, invite, "opened")
         db.commit()
     else:
         db.rollback()
@@ -307,7 +320,11 @@ def report_answer(
     invite, template, record = target
     try:
         if record:
+            before = _answer_state(invite)
             invites.record_answer(invite, template, body)
+            # The same answer sent again is not news.
+            if _answer_state(invite) != before:
+                notifications.owe(db, invite, "answered" if before is None else "changed")
             db.commit()
         else:
             # A preview still learns whether its answer would have been accepted.

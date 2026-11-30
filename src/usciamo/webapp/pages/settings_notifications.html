@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block header %}
+{% import "_ui.html" as ui %}
+{{ ui.back_header("Notifiche") }}
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+<div class="max-w-3xl mx-auto px-5 pt-5 pb-8 space-y-6">
+
+    {% if not configured %}
+    <div class="{{ ui.card }} p-5 text-sm text-muted">
+        Le notifiche non sono ancora attive su questa installazione di usciamo.
+        {% if user.is_admin %}
+        Mancano <code>VAPID_PUBLIC_KEY</code> e <code>VAPID_PRIVATE_KEY</code> nel file .env del server:
+        le genera <code>usciamo-admin vapid-keys</code>.
+        {% endif %}
+    </div>
+    {% else %}
+
+    {# The device's switch. The browser asks its own permission the first time;
+       after that the buttons subscribe and unsubscribe without asking again.
+       The buttons carry no display utility, so that "hidden" hides them. #}
+    <section class="{{ ui.card }} p-5 space-y-4">
+        <div>
+            <h2 class="text-base font-extrabold">Questo dispositivo</h2>
+            <p id="push-state" class="text-sm text-muted">Controllo…</p>
+        </div>
+        <p id="push-msg" class="text-sm font-semibold empty:hidden" role="status"></p>
+        <div class="space-y-3">
+            <button type="button" id="push-on" hidden class="{{ ui.btn_primary }}">Attiva le notifiche</button>
+            <button type="button" id="push-test" hidden class="{{ ui.btn_secondary }}">Manda una notifica di prova</button>
+            <button type="button" id="push-off" hidden class="{{ ui.btn_secondary }}">Disattiva su questo dispositivo</button>
+        </div>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="px-1 text-xs font-bold uppercase tracking-wider text-muted">Cosa ricevere</h2>
+        <div class="{{ ui.card }} divide-y divide-line">
+            {% for kind in kinds %}
+            <label class="{{ ui.check_row }}">
+                <input type="checkbox" name="{{ kind.key }}" data-pref class="{{ ui.check_box }}"{% if kind.on %} checked{% endif %}>
+                <span>
+                    <span class="block text-[15px] font-semibold">{{ kind.label }}</span>
+                    <span class="block text-sm text-muted">{{ kind.help }}</span>
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+        <p class="px-1 text-xs text-muted">
+            Valgono per tutti i tuoi dispositivi. Una notifica dice che l'invito è stato aperto o che è
+            arrivata la risposta, mai qual è la risposta: per quella apri usciamo.
+            <span id="prefs-saved" hidden class="font-bold text-green-800">Salvato.</span>
+        </p>
+    </section>
+
+    {% if devices %}
+    <section class="space-y-2">
+        <h2 class="px-1 text-xs font-bold uppercase tracking-wider text-muted">Dispositivi con le notifiche attive</h2>
+        <ul class="{{ ui.card }} divide-y divide-line">
+            {% for device in devices %}
+            <li class="min-h-[52px] px-4 flex items-center justify-between gap-3 text-sm">
+                <span class="font-semibold">{{ device.device or "Dispositivo" }}</span>
+                <span class="text-xs text-muted">dal {{ device.created_at | local_date }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="px-1 text-xs text-muted">Un dispositivo esce dalla lista quando ci disattivi le notifiche o esci dall'account.</p>
+    </section>
+    {% endif %}
+    {% endif %}
+</div>
+
+{% if configured %}
+<script>
+(function () {
+    var KEY = {{ vapid_public_key | tojson }};
+    var state = document.getElementById("push-state");
+    var message = document.getElementById("push-msg");
+    var buttonOn = document.getElementById("push-on");
+    var buttonOff = document.getElementById("push-off");
+    var buttonTest = document.getElementById("push-test");
+    var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+    var TEXT = {
+        on: "Attive: le notifiche arrivano su questo dispositivo.",
+        off: "Spente su questo dispositivo. La prima volta ti viene chiesto il permesso.",
+        denied: "Hai bloccato le notifiche di usciamo, e da qui non si possono più chiedere. " +
+            "Per riattivarle: su iPhone Impostazioni › Notifiche › usciamo; su Android tieni premuta " +
+            "l'icona di usciamo (o del browser) › Informazioni app › Notifiche. Poi torna qui.",
+        ios: "Su iPhone e iPad le notifiche arrivano solo dall'app sulla schermata Home: in Safari tocca " +
+            "Condividi, poi «Aggiungi alla schermata Home», e apri usciamo da lì.",
+        unsupported: "Questo browser non sa ricevere notifiche."
+    };
+    var REFUSED = {
+        endpoint: "questo browser usa un servizio di notifiche che usciamo non conosce",
+        keys: "il browser ha dato una sottoscrizione che non si riesce a leggere",
+        off: "le notifiche non sono configurate sul server"
+    };
+
+    function show(name) {
+        state.textContent = TEXT[name];
+        buttonOn.hidden = name !== "off";
+        buttonOff.hidden = buttonTest.hidden = name !== "on";
+    }
+    function say(text, good) {
+        message.textContent = text;
+        message.className = "text-sm font-semibold empty:hidden " + (good ? "text-green-800" : "text-red-700");
+    }
+    function keyBytes(text) {
+        var padding = "=".repeat((4 - text.length % 4) % 4);
+        var raw = atob((text + padding).replace(/-/g, "+").replace(/_/g, "/"));
+        return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+    }
+    function post(url, data) {
+        return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+            .then(function (response) {
+                if (response.ok) return response;
+                if (response.status === 401) throw new Error("la sessione è scaduta, ricarica la pagina");
+                return response.json().catch(function () { return {}; }).then(function (body) {
+                    throw new Error(REFUSED[body.error] || "errore " + response.status);
+                });
+            });
+    }
+
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        show(isIOS && !standalone ? "ios" : "unsupported");
+        return;
+    }
+    if (Notification.permission === "denied") { show("denied"); return; }
+
+    navigator.serviceWorker.ready
+        .then(function (registration) { return registration.pushManager.getSubscription(); })
+        .then(function (subscription) {
+            if (!subscription) { show("off"); return; }
+            // Keep the server's copy in step with this browser's.
+            return post("/notifications/subscribe", subscription.toJSON()).then(function () { show("on"); });
+        })
+        .catch(function () { show("off"); });
+
+    // The permission prompt must come straight from the tap.
+    buttonOn.addEventListener("click", function () {
+        Notification.requestPermission().then(function (permission) {
+            if (permission !== "granted") { show(permission === "denied" ? "denied" : "off"); return; }
+            return navigator.serviceWorker.ready
+                .then(function (registration) {
+                    return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY) });
+                })
+                .then(function (subscription) {
+                    return post("/notifications/subscribe", subscription.toJSON()).catch(function (error) {
+                        // Not kept by the server: do not leave the browser subscribed to nothing.
+                        return subscription.unsubscribe().then(function () { throw error; });
+                    });
+                })
+                .then(function () { show("on"); say("Fatto. Prova con «Manda una notifica di prova».", true); });
+        }).catch(function (error) { say("Attivazione non riuscita: " + error.message + ".", false); });
+    });
+
+    buttonOff.addEventListener("click", function () {
+        navigator.serviceWorker.ready
+            .then(function (registration) { return registration.pushManager.getSubscription(); })
+            .then(function (subscription) {
+                if (!subscription) return;
+                var endpoint = subscription.endpoint;
+                return subscription.unsubscribe().then(function () {
+                    return post("/notifications/unsubscribe", { endpoint: endpoint });
+                });
+            })
+            .then(function () { show("off"); say("Notifiche spente su questo dispositivo.", true); })
+            .catch(function (error) { say("Non riuscito: " + error.message + ".", false); });
+    });
+
+    buttonTest.addEventListener("click", function () {
+        post("/notifications/test", {})
+            .then(function (response) { return response.json(); })
+            .then(function (result) {
+                say(result.ok ? "Inviata: dovrebbe arrivare tra pochi secondi." : "Non inviata: " + result.error + ".", result.ok);
+            })
+            .catch(function (error) { say("Non inviata: " + error.message + ".", false); });
+    });
+
+    // Every switch saves at once.
+    var saved = document.getElementById("prefs-saved");
+    var timer = null;
+    document.querySelectorAll("[data-pref]").forEach(function (box) {
+        box.addEventListener("change", function () {
+            var form = new URLSearchParams();
+            document.querySelectorAll("[data-pref]").forEach(function (one) { form.append(one.name, one.checked ? "1" : "0"); });
+            fetch("/settings/notifications/prefs", { method: "POST", body: form }).then(function (response) {
+                if (!response.ok || response.redirected) return;
+                saved.hidden = false;
+                clearTimeout(timer);
+                timer = setTimeout(function () { saved.hidden = true; }, 1500);
+            });
+        });
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

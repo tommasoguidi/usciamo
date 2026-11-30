@@ -9,8 +9,10 @@
    answer, dodges). The claim about the technical log rests on the /i/ router
    in docker-compose.yml and on the redaction in webapp/app.py. "La canzone"
    rests on services/songs.py (searches leave from the server), on the wizard's
-   style step and on the SDK (Apple's host is contacted only at a tap). Extend
-   the page in the same change that adds anything else: push subscriptions. #}
+   style step and on the SDK (Apple's host is contacted only at a tap).
+   "Notifiche" rests on services/notifications.py (what a notification says,
+   what is kept of a device) and on the logout in webapp/app.py. Extend the
+   page in the same change that adds anything else. #}
 <div class="max-w-3xl mx-auto px-6 pt-6">
 
     <div class="space-y-6 text-sm leading-relaxed">
@@ -77,6 +79,29 @@
         </div>
 
         <div>
+            <h2 class="text-base font-extrabold mb-2">Notifiche</h2>
+            <p>
+                Se crei inviti puoi farti avvisare quando un invito viene aperto e quando arriva
+                la risposta. Sono spente finché non le attivi tu, dispositivo per dispositivo.
+                Di ogni dispositivo su cui le attivi conserviamo l'indirizzo e le due chiavi che
+                il suo browser ci dà per recapitarle, e un'etichetta generica (iPhone, Android,
+                Windows…). Li cancelliamo appena le disattivi lì, quando esci dall'account su quel
+                dispositivo e quando elimini l'account.
+            </p>
+            <p class="mt-2">
+                Una notifica passa dal servizio di chi produce il tuo browser o il tuo telefono
+                (Apple, Google, Mozilla o Microsoft), cifrata in modo che solo il tuo dispositivo
+                possa leggerla: quel servizio sa che usciamo ti ha mandato qualcosa e quando, non
+                cosa. Dentro ci sono il nome che hai scritto per chi inviti e cosa è successo
+                (ha aperto l'invito, ha risposto), mai la risposta.
+            </p>
+            <p class="mt-2">
+                Se hai ricevuto un invito: a te non arriva nessuna notifica, e non ti chiediamo
+                nessun permesso.
+            </p>
+        </div>
+
+        <div>
             <h2 class="text-base font-extrabold mb-2">Cookie</h2>
             <p>
                 Un solo cookie di sessione, strettamente necessario, tiene collegato chi crea
@@ -103,8 +128,8 @@
             <p>
                 Tutto è conservato su un singolo server ospitato da Hetzner in Germania (UE).
                 I dati non lasciano mai quel server, non vengono condivisi e non vengono venduti.
-                La sola cosa che ne esce sono le parole di una ricerca di canzoni, come detto
-                sopra.
+                Ne escono solo le parole di una ricerca di canzoni e le notifiche che hai
+                attivato, cifrate, come detto sopra.
             </p>
         </div>
 
