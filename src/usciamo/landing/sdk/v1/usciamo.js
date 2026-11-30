@@ -100,18 +100,66 @@
   }
 
   // Outside live mode, say so on the page: what happens here is not recorded.
-  function showModePill(text) {
-    const pill = overlay({
+  // A creator's preview also gets a way out, `back` being the invite's page
+  // in the panel: opened from the app on a Home Screen, the page has no
+  // browser around it to close or to go back with.
+  let modePill = null;
+
+  function showModePill(text, back) {
+    modePill = overlay({
       left: "50%",
-      bottom: "12px",
+      bottom: "calc(12px + env(safe-area-inset-bottom, 0px))",
       transform: "translateX(-50%)",
-      padding: "6px 14px",
+      display: "flex",
+      alignItems: "center",
+      gap: "10px",
+      maxWidth: "calc(100vw - 16px)",
+      boxSizing: "border-box",
+      padding: back ? "5px 5px 5px 14px" : "6px 14px",
       borderRadius: "999px",
       background: "rgba(61, 35, 53, 0.92)",
       whiteSpace: "nowrap",
     });
-    pill.textContent = text;
-    pill.setAttribute("role", "status");
+    const label = document.createElement("span");
+    label.textContent = text;
+    label.setAttribute("role", "status");
+    Object.assign(label.style, { minWidth: "0", overflow: "hidden", textOverflow: "ellipsis" });
+    modePill.append(label);
+    if (!back) return;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Chiudi";
+    Object.assign(close.style, {
+      flex: "none",
+      minHeight: "36px",
+      padding: "0 14px",
+      border: "0",
+      borderRadius: "999px",
+      background: "#ffffff",
+      color: "#3d2335",
+      font: "inherit",
+      fontWeight: "700",
+      cursor: "pointer",
+      // The label lets taps through to the page under it; the button takes its own.
+      pointerEvents: "auto",
+    });
+    close.addEventListener("click", () => leavePreview(back));
+    modePill.append(close);
+  }
+
+  // In a browser the preview is a tab of its own, and closing it shows the
+  // panel again. The app on a Home Screen has a single window, and a browser
+  // may refuse to close a tab: then the way out is the invite's own page.
+  function leavePreview(back) {
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (!standalone) window.close();
+    setTimeout(() => location.assign(back), standalone ? 0 : 200);
+  }
+
+  // The panel's address of the invite, as the server gives it to its creator:
+  // a path of this site, or nothing.
+  function panelPath(value) {
+    return typeof value === "string" && /^\/[^/\\]/.test(value) ? value : null;
   }
 
   // In dev mode, what the policy refused is put in front of the author: on a
@@ -212,8 +260,9 @@
   // way to "Senza musica" must not start what it is going to decline.
   function onFirstTap(event) {
     if (!song || song.state !== "waiting") return;
-    // The player's own controls say what they do.
+    // The player's own controls say what they do, and so does the SDK's label.
     if (song.slot.contains(event.target)) return;
+    if (modePill && modePill.contains(event.target)) return;
     startSong();
   }
 
@@ -281,7 +330,7 @@
         mode = data.mode;
         // The owner's own visit reports nothing; the dev server wants it all.
         if (mode !== "preview") onceShown(() => reportSeen(0));
-        if (mode === "preview") showModePill("Anteprima: non viene registrato nulla");
+        if (mode === "preview") showModePill("Anteprima: non registra nulla", panelPath(data.panel));
         if (mode === "dev") showModePill("Sviluppo: dati di esempio");
         showProblems();
         whenParsed(() => setUpSong(data.invite.song, data.player));

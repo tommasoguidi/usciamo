@@ -161,7 +161,7 @@ def create_app(folder: Path, sample_path: Path | None = None) -> FastAPI:
     @app.get(f"/i/{TOKEN}/data")
     def data():
         return JSONResponse(
-            {"mode": "dev", "invite": {**sample, "previous_answer": state["answer"]}, "player": player},
+            {"mode": "dev", "invite": {**sample, "previous_answer": state["answer"]}, "player": player, "panel": None},
             headers={"Cache-Control": "no-store"},
         )
 

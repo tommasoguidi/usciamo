@@ -8,9 +8,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, Form, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from usciamo.config import SECRET_KEY, SESSION_HTTPS_ONLY, WEBAPP_URL
@@ -91,6 +93,19 @@ app.include_router(landing_router)
 @app.exception_handler(RedirectToLogin)
 async def handle_redirect_to_login(request: Request, exc: RedirectToLogin):
     return RedirectResponse("/login", status_code=303)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def handle_http_error(request: Request, exc: StarletteHTTPException):
+    """A page of the panel that is not there (an invite deleted since, opened
+    from a notification) is answered with a page: in the app on a Home Screen
+    there is no browser around it to go back with. Everything else, and
+    whatever a script or a template asked for, keeps the plain answer."""
+    wants_page = request.method == "GET" and "text/html" in request.headers.get("accept", "")
+    outside = request.url.path.startswith(("/i/", "/t/", "/sdk/", "/static/"))
+    if exc.status_code == 404 and wants_page and not outside:
+        return pages.TemplateResponse(request=request, name="not_found.html", status_code=404)
+    return await http_exception_handler(request, exc)
 
 
 # Error messages reach the pages as codes, never as free text from the URL.

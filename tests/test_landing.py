@@ -97,6 +97,44 @@ def test_a_draft_answers_to_its_owner_as_a_preview(client, db):
     assert client.get(f"/i/{draft.token}/data").json()["mode"] == "preview"
 
 
+def test_a_preview_knows_the_way_back_to_the_panel(client, db):
+    # Opened from the app on a Home Screen it has no browser around it: the
+    # SDK's "Chiudi" needs somewhere to go. Only the creator is told.
+    owner = as_user(client, db, "alice")
+    draft, sent = make_invite(db, owner), make_invite(db, owner, published=True)
+    for invite in (draft, sent):
+        assert client.get(f"/i/{invite.token}/data").json()["panel"] == f"/invites/{invite.id}"
+    # A draft's own address leads on to its review.
+    assert client.get(f"/invites/{draft.id}", follow_redirects=False).headers["location"] == f"/invites/{draft.id}/review"
+    client.post("/logout")
+    assert client.get(f"/i/{sent.token}/data").json()["panel"] is None
+    sdk = client.get("/sdk/v1/usciamo.js").text
+    assert '"Chiudi"' in sdk and "data.panel" in sdk
+
+
+def test_a_notice_gives_a_logged_in_creator_a_way_out(client, db):
+    gone = "A" * 22
+    anonymous = client.get(f"/i/{gone}")
+    assert anonymous.status_code == 404 and "<a " not in anonymous.text
+    as_user(client, db, "alice")
+    mine = client.get(f"/i/{gone}")
+    assert mine.status_code == 404 and '<a href="/"' in mine.text and "Torna a usciamo" in mine.text
+    # Still under the notices' policy, which loads nothing.
+    assert mine.headers["content-security-policy"] == anonymous.headers["content-security-policy"]
+
+
+def test_a_page_of_the_panel_that_is_not_there_is_still_a_page(client, db):
+    as_user(client, db, "alice")
+    for path in ("/invites/999", "/nessuna-pagina"):
+        page = client.get(path, headers={"accept": "text/html,application/xhtml+xml"})
+        assert page.status_code == 404 and "Torna agli inviti" in page.text and 'href="/"' in page.text, path
+    # What a script asks for, and what is not a page, keeps the plain answer.
+    assert client.get("/invites/999", headers={"accept": "application/json"}).json() == {"detail": "Not Found"}
+    assert client.post("/invites/999/delete", headers={"accept": "text/html"}).json() == {"detail": "Not Found"}
+    assert "Torna agli inviti" not in client.get("/static/nothing.png", headers={"accept": "text/html"}).text
+    assert "Torna agli inviti" not in client.get("/t/nothing/1/index.html", headers={"accept": "text/html"}).text
+
+
 def test_a_draft_with_no_style_sends_its_owner_back_to_the_review(client, db):
     owner = as_user(client, db, "alice")
     draft = invites.create_draft(db, owner, recipient_name="Sara")
@@ -124,8 +162,9 @@ def test_the_data_is_the_contracts_invite_data(client, db):
     resp = client.get(f"/i/{invite.token}/data")
     assert resp.headers["cache-control"] == "no-store"
     body = resp.json()
-    # "player" is for the SDK alone: where the song is. No invite has one yet.
-    assert body == {"mode": "live", "invite": contract.invite_data(invite, STARTER), "player": None}
+    # "player" and "panel" are for the SDK alone: where the song is (this
+    # invite has none), and where a creator's preview goes back to.
+    assert body == {"mode": "live", "invite": contract.invite_data(invite, STARTER), "player": None, "panel": None}
     assert body["invite"]["recipient"] == "Giulia" and body["invite"]["song"] is None
     assert body["invite"]["previous_answer"]["answer"] == "yes"
 

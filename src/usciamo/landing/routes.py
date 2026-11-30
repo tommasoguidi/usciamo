@@ -119,9 +119,12 @@ body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; paddin
        font: 1.05rem/1.5 ui-rounded, system-ui, sans-serif; text-align: center; }}
 </style>
 </head>
-<body><p>{text}</p></body>
+<body><div><p>{text}</p>{back}</div></body>
 </html>
 """
+# For a creator who is logged in: inside the app on a Home Screen a notice
+# would otherwise be a page with no way out.
+_NOTICE_BACK = '<p><a href="/" style="color: #c2185b; font-weight: 600;">Torna a usciamo</a></p>'
 
 # Every response about an invite: never stored, never indexed, and the address
 # (which is the secret) never sent along to another site.
@@ -132,15 +135,16 @@ PRIVATE_HEADERS = {
 }
 
 
-def _notice(text: str, status_code: int) -> HTMLResponse:
+def _notice(text: str, status_code: int, user: User | None) -> HTMLResponse:
     headers = {**PRIVATE_HEADERS, "Content-Security-Policy": NOTICE_CSP}
-    return HTMLResponse(_NOTICE.format(text=escape(text)), status_code=status_code, headers=headers)
+    page = _NOTICE.format(text=escape(text), back=_NOTICE_BACK if user else "")
+    return HTMLResponse(page, status_code=status_code, headers=headers)
 
 
-def _not_found() -> HTMLResponse:
+def _not_found(user: User | None) -> HTMLResponse:
     """One answer for a link that never existed, was deleted, or is a draft
     seen by someone else: they must not be told apart."""
-    return _notice("Questo invito non esiste, o non esiste più.", 404)
+    return _notice("Questo invito non esiste, o non esiste più.", 404, user)
 
 
 def _viewable(db: Session, token: str, user: User | None) -> tuple[Invite, str] | None:
@@ -169,7 +173,7 @@ def invite_shell(
 ):
     found = _viewable(db, token, user)
     if found is None:
-        return _not_found()
+        return _not_found(user)
     invite, _mode = found
     template = catalog.resolve(invite.template_slug)
     if template is None:
@@ -177,7 +181,7 @@ def invite_shell(
             # Only the owner gets here: a draft with no style has nothing to show yet.
             return RedirectResponse(f"/invites/{invite.id}/review", status_code=303)
         logger.error(f"Invite {invite.id}: template {invite.template_slug!r} is not on disk.")
-        return _notice("Questo invito non è disponibile in questo momento.", 503)
+        return _notice("Questo invito non è disponibile in questo momento.", 503, user)
     go = f"{template_url(template.slug, template.revision)}#{invite.token}"
     return HTMLResponse(
         _SHELL.format(go=escape(go, quote=True), script=_HANDOVER),
@@ -200,6 +204,9 @@ def invite_data(
             "mode": mode,
             "invite": contract.invite_data(invite, template),
             "player": contract.player_data(invite, template),
+            # For the SDK alone, and only for the invite's creator: where to go
+            # back to from a preview (the invite's page, or a draft's review).
+            "panel": f"/invites/{invite.id}" if mode == "preview" else None,
         },
         headers=PRIVATE_HEADERS,
     )

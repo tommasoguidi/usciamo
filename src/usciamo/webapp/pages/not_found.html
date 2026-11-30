@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+{# Drawn without knowing who asks: no navigation, just the way back. #}
+<div class="max-w-sm mx-auto px-6 pt-24 text-center space-y-6">
+    <div class="flex justify-center">{{ ui.logo("text-3xl") }}</div>
+    <div class="space-y-2">
+        <h1 class="text-xl font-extrabold">Questa pagina non c'è</h1>
+        <p class="text-sm text-muted">Forse l'invito è stato eliminato, o l'indirizzo non è giusto.</p>
+    </div>
+    <a href="/" class="{{ ui.btn_primary }} block">Torna agli inviti</a>
+</div>
+{% endblock %}

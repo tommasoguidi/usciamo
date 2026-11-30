@@ -149,7 +149,8 @@ depends on the invite before it resolves.
 You never need to know in which mode the SDK runs, it behaves the same in all
 three. For a recipient everything is recorded. When the invite's creator looks
 at their own invite (the wizard's "Anteprima") nothing is, and the SDK says so
-with a small label at the bottom of the page. Under `templates dev` the data is
+with a small label at the bottom of the page, which also carries the button
+that closes the preview. Under `templates dev` the data is
 the sample. The invite counts as seen when the SDK reports that your page is on
 screen, shortly after `ready()` resolves: you do nothing for it.
 
