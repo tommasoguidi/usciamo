@@ -314,35 +314,44 @@ textarea { resize: none; }
 .small { margin-top: 18px; font-size: 1.05rem; }
 .face { display: block; width: 88px; margin: 20px auto 14px; }
 
-/* --- The song's player: a label stuck above the note. The SDK writes the
-   pieces, see templates/README.md. --- */
+/* --- The song's player: a label stuck above the note, with the link to the
+   store and Apple's credit as small print under it, where the asterisk on the
+   title points. The SDK writes the pieces, see templates/README.md. --- */
 
 .song {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 10px;
-  padding: 8px 12px 8px 14px;
-  border: 2px solid var(--ink);
-  border-radius: 15px 225px 15px 255px / 255px 15px 225px 15px;
-  background: #ffffff;
   font-size: 1rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
   transform: rotate(-1deg);
 }
+/* The label itself, drawn behind the first two rows. */
+.song::before {
+  content: "";
+  grid-area: 1 / 1 / 3 / 3;
+  align-self: stretch;
+  border: 2px solid var(--ink);
+  border-radius: 15px 225px 15px 255px / 255px 15px 225px 15px;
+  background: #ffffff;
+}
 /* A long title keeps to two lines and a long artist to one: the label stays a label. */
 .usciamo-song-title {
   grid-area: 1 / 1;
   max-height: 2.2em;
+  margin: 8px 0 0 14px;
   overflow: hidden;
   font: 700 1.4rem/1.1 var(--script);
 }
 .usciamo-song-title::before { content: "♪ "; }
-.usciamo-song-artist { grid-area: 2 / 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.usciamo-song-title::after { content: "*"; }
+.usciamo-song-artist { grid-area: 2 / 1; margin: 0 0 8px 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .usciamo-song-toggle {
   grid-area: 1 / 2 / span 2;
   min-height: 44px;
+  margin: 8px 12px 8px 0;
   padding: 2px 12px;
   border: 2px solid var(--ink);
   border-radius: var(--sketch);
@@ -353,9 +362,10 @@ textarea { resize: none; }
 }
 .song[data-state="playing"] .usciamo-song-toggle { background: var(--marker); }
 .usciamo-song-toggle:focus-visible { outline: 3px dashed var(--pen); outline-offset: 3px; }
-.usciamo-song-link, .usciamo-song-credit { grid-column: 1 / -1; font-size: 0.85rem; }
-.usciamo-song-link { margin-top: 4px; color: var(--ink); }
-.usciamo-song-credit { color: var(--faded); }
+.usciamo-song-credit, .usciamo-song-link { grid-row: 3; margin-top: 5px; font-size: 0.8rem; line-height: 1.2; }
+.usciamo-song-credit { grid-column: 1; padding-left: 6px; color: var(--faded); }
+.usciamo-song-credit::before { content: "* "; }
+.usciamo-song-link { grid-column: 2; justify-self: end; padding: 4px 6px 4px 0; color: var(--ink); white-space: nowrap; }
 
 /* --- Narrow phones --- */
 

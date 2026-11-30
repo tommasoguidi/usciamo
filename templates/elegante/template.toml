@@ -4,7 +4,7 @@ slug = "elegante"
 name = "Elegante"
 description = "Un invito formale nella sua busta, con ceralacca: con piacere, forse, purtroppo no."
 tone = "formale"
-version = "1.0.0"
+version = "1.0.1"
 license = "MIT"
 authors = ["usciamo"]
 

@@ -5,7 +5,7 @@ slug = "bigliettino"
 name = "Bigliettino"
 description = "Il biglietto passato di nascosto in classe: sì, no, forse (che non vale)."
 tone = "scherzoso"
-version = "1.0.0"
+version = "1.0.1"
 license = "MIT"
 authors = ["usciamo"]
 

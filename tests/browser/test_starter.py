@@ -106,6 +106,16 @@ def test_the_song_waits_for_the_first_tap(dev, phone):
     link = song.locator(".usciamo-song-link")
     expect(link).to_have_attribute("href", "https://music.apple.com/it/album/nel-blu-dipinto-di-blu-volare/41663230?i=41663237")
     expect(link).to_have_attribute("rel", "noopener noreferrer")
+    # The link and the credit are the player's small print: under the button,
+    # smaller than the title, and there to be read.
+    credit = song.locator(".usciamo-song-credit")
+    expect(link).to_be_visible()
+    expect(credit).to_be_visible()
+    button = page.locator(SONG_BUTTON).bounding_box()
+    assert credit.bounding_box()["y"] >= button["y"] + button["height"] - 1
+    assert link.bounding_box()["y"] >= button["y"] + button["height"] - 1
+    size = "el => parseFloat(getComputedStyle(el).fontSize)"
+    assert 11 <= credit.evaluate(size) < song.locator(".usciamo-song-title").evaluate(size)
     # Before a tap nothing has even been asked of the clip's host.
     assert page.clip_requests == []
 
@@ -152,4 +162,20 @@ def test_a_long_title_fits_a_narrow_phone(dev, phone):
     server = dev("starter", sample="limits")
     page = phone(server.url, viewport=NARROW)
     expect(page.locator(SONG)).to_be_visible()
+    assert fits_the_width(page)
+
+
+@pytest.mark.parametrize("template", ["bigliettino", "pookie", "elegante"])
+def test_every_template_keeps_the_credit_in_sight(dev, phone, template):
+    server = dev(template)
+    page = phone(server.url, viewport=NARROW)
+    song = page.locator(SONG)
+    expect(song).to_be_visible()
+    for piece in ("toggle", "title", "artist", "link", "credit"):
+        expect(song.locator(f".usciamo-song-{piece}")).to_be_visible()
+    credit = song.locator(".usciamo-song-credit")
+    assert credit.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") >= 11
+    # Side by side on the last line, the two never run into each other.
+    c, link = credit.bounding_box(), song.locator(".usciamo-song-link").bounding_box()
+    assert c["x"] + c["width"] <= link["x"] + 1
     assert fits_the_width(page)

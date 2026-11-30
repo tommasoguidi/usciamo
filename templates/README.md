@@ -234,7 +234,9 @@ player is not on screen. A phone plays it even when set to silent, which is
 why the way out comes before the sound: an opening screen gives that first tap
 a reason, and shows the player before it.
 
-Restyle the five pieces as you like, and hide none of them. Two details: if
+Restyle the five pieces as you like, and hide none of them. The link and the
+credit may be small print, as in the templates here, as long as they stay with
+the player and can be read. Two details: if
 your CSS sets `display` on the element, add `[hidden] { display: none; }` for
 it, or an invite without a song shows an empty player; and keep it away from
 the bottom centre of the page, where the SDK writes its own label when a

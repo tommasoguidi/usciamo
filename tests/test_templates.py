@@ -1,6 +1,7 @@
 """Invite templates: the starter is valid, the rules catch broken bundles, and
 the CLI creates, lists and validates templates."""
 
+import re
 import shutil
 from pathlib import Path
 
@@ -15,14 +16,13 @@ STARTER = TEMPLATES_DIR / "_starter"
 
 @pytest.fixture
 def tpl(tmp_path) -> Path:
-    """A valid template folder named "sample", copied from the starter."""
+    """A valid template folder named "sample", copied from the starter, with a
+    version of its own so that the tests do not follow the starter's."""
     folder = tmp_path / "sample"
     shutil.copytree(STARTER, folder)
     manifest = folder / registry.MANIFEST
-    manifest.write_text(
-        manifest.read_text(encoding="utf-8").replace('slug = "starter"', 'slug = "sample"'),
-        encoding="utf-8",
-    )
+    text = manifest.read_text(encoding="utf-8").replace('slug = "starter"', 'slug = "sample"')
+    manifest.write_text(re.sub(r'^version = ".*"$', 'version = "1.2.3"', text, flags=re.MULTILINE), encoding="utf-8")
     return folder
 
 
@@ -213,7 +213,7 @@ def test_a_bundle_with_file_problems_still_loads_by_its_manifest(tpl):
         ('slug = "sample"', 'slug = "other"', "slug: must match"),
         ("schema = 1", "schema = 2", "schema: must be 1"),
         ('tone = "dolce"', 'tone = "piccante"', "tone: one of"),
-        ('version = "1.0.0"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
+        ('version = "1.2.3"', 'version = "1.0"', "version: MAJOR.MINOR.PATCH"),
         ('answers = ["yes", "no"]', 'answers = ["yes"]', "must include both yes and no"),
         ('answers = ["yes", "no"]', 'answers = ["yes", "no", "boh"]', "features.answers"),
         ('authors = ["usciamo"]', "authors = []", "authors:"),
@@ -280,7 +280,7 @@ def test_cli_new_copies_the_starter(tmp_path, capsys):
     info = registry.load(tmp_path / "my-template")
     assert info.slug == "my-template" and info.name == "My template"
     # The starter's version is the starter's: a copy begins its own count.
-    assert info.version == "0.1.0" and registry.load(STARTER).version == "1.0.0"
+    assert info.version == "0.1.0" != registry.load(STARTER).version
     assert cli.main(["templates", "new", "my-template", "--dest", str(tmp_path)]) == 1
     assert cli.main(["templates", "new", "Bad_Slug", "--dest", str(tmp_path)]) == 2
 
