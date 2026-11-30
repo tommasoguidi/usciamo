@@ -94,6 +94,13 @@ def _run_migrations():
                 text("ALTER TABLE users ADD COLUMN notify_turned_away BOOLEAN NOT NULL DEFAULT 1")
             )
 
+    # 5. invites.last_opened_at: the latest opening, which tells a new visit
+    # from a reload. Empty for invites opened before this: the first opening
+    # stands in for it.
+    if "last_opened_at" not in present:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE invites ADD COLUMN last_opened_at DATETIME"))
+
 
 def seed_admin():
     """Bootstrap the admin account from ADMIN_USERNAME / ADMIN_PASSWORD.

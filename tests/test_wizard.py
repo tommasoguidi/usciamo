@@ -381,6 +381,18 @@ def test_a_draft_with_something_missing_hears_of_that_on_a_sunday_too(client, db
     assert "Manca la tua firma" in page and "domenica" not in page
 
 
+def test_the_invites_page_says_when_the_recipient_last_came_back(client, db, alice):
+    invite = make_invite(db, alice, opened=True)
+    assert "Riaperto" not in client.get(f"/invites/{invite.id}").text
+    # One opening so far: the first is also the last, and is told already.
+    invite.first_opened_at = invite.last_opened_at = dt.datetime(2026, 11, 26, 19, 0)
+    db.commit()
+    assert "Riaperto" not in client.get(f"/invites/{invite.id}").text
+    invite.last_opened_at = dt.datetime(2026, 11, 27, 21, 14)
+    db.commit()
+    assert "Riaperto l'ultima volta ven 27 nov alle 22:14." in client.get(f"/invites/{invite.id}").text
+
+
 def test_a_published_invite_cannot_be_edited_from_the_pages(client, db, alice):
     invite = make_invite(db, alice, published=True)
     here = f"/invites/{invite.id}"

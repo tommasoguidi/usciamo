@@ -118,6 +118,8 @@ class Invite(Base):
     updated_at = Column(DateTime, default=now_utc_naive, onupdate=now_utc_naive, nullable=False)
     published_at = Column(DateTime, nullable=True)
     first_opened_at = Column(DateTime, nullable=True)
+    # The latest opening the recipient's page reported; the first, until a second.
+    last_opened_at = Column(DateTime, nullable=True)
     archived_at = Column(DateTime, nullable=True)
 
     # One device per invite: the hash of the key left in the first browser

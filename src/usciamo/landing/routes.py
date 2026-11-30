@@ -386,16 +386,18 @@ def report_seen(
     db: Session = Depends(get_db),
     user: User | None = Depends(get_current_user),
 ):
-    """Sent by the SDK once the template has drawn the invite: the only thing
-    that marks it seen."""
+    """Sent by the SDK once the template has drawn the invite, at every visit:
+    the first marks it seen, and each one that is not a reload is an opening
+    the creator hears of."""
     target = _target(request, db, token, user)
     if isinstance(target, Response):
         return target
     invite, _template, record = target
     if not record:
         return _done()
-    if invites.mark_seen(invite):
-        notifications.owe(db, invite, "opened")
+    opening = invites.mark_opened(invite)
+    if opening:
+        notifications.owe(db, invite, opening)
     return _recorded(db, invite)
 
 

@@ -74,7 +74,7 @@ KINDS = {
     "opened": (
         "notify_opened",
         "Quando apre l'invito",
-        "La prima volta che chi hai invitato apre il link.",
+        "Ogni volta che chi hai invitato apre il link, la prima e quando ci torna.",
     ),
     "answered": (
         "notify_answered",

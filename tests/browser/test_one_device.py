@@ -38,14 +38,16 @@ def test_the_first_phone_keeps_the_invite_and_the_second_is_shown_the_door(panel
 
     first = phone(link)
     expect(first.locator("#ask h1")).to_be_visible()
-    stored(db, invite, lambda i: i.is_tied)
+    opened = stored(db, invite, lambda i: i.is_tied).last_opened_at
     # The key came with the page's own report, and stays out of the page's reach.
     cookies = first.context.cookies()
     assert [(c["name"], c["path"], c["httpOnly"]) for c in cookies] == [("usciamo_device", f"/i/{invite.token}", True)]
     assert first.evaluate("document.cookie") == ""
-    # Reloading stays on the template's address: the key still travels with its calls.
+    # Reloading stays on the template's address: the key still travels with its
+    # calls, and the page reports this opening too.
     first.reload()
     expect(first.locator("#ask h1")).to_be_visible()
+    stored(db, invite, lambda i: i.last_opened_at > opened)
 
     second = phone(link, viewport=NARROW)
     expect(second.get_by_role("heading", name="Pussa via!")).to_be_visible()

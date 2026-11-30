@@ -280,7 +280,7 @@ def test_the_migration_adds_the_device_columns(db):
     old = make_invite(db, make_user(db), published=True, opened=True)
     old_id = old.id
     db.close()
-    columns = ("device_key_hash", "turned_away_at")
+    columns = ("device_key_hash", "turned_away_at", "last_opened_at")
     with db_engine.engine.begin() as connection:
         for column in columns:
             connection.execute(text(f"ALTER TABLE invites DROP COLUMN {column}"))
@@ -290,8 +290,8 @@ def test_the_migration_adds_the_device_columns(db):
     assert set(columns) <= {c["name"] for c in inspect(db_engine.engine).get_columns("invites")}
     # An invite opened before this is held by nobody: whoever opens it next takes it.
     with db_engine.engine.begin() as connection:
-        row = connection.execute(text("SELECT device_key_hash, turned_away_at FROM invites WHERE id = :id"), {"id": old_id}).one()
-    assert row == (None, None)
+        row = connection.execute(text(f"SELECT {', '.join(columns)} FROM invites WHERE id = :id"), {"id": old_id}).one()
+    assert row == (None, None, None)
 
 
 def test_the_time_of_a_knock_is_shown_on_the_creators_clock(client, other, db):

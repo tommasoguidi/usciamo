@@ -421,13 +421,31 @@ def untie(invite: Invite) -> None:
 # --- The recipient's side: seen, dodges, the answer ---
 
 
+# An opening this close to the one before is the same visit: a reload, or a
+# tab the phone drew again.
+REOPEN_QUIET = dt.timedelta(minutes=5)
+
+
 def mark_seen(invite: Invite) -> bool:
     """Record the first time the invite was opened; later opens change
     nothing. True if this was that first time."""
     if invite.first_opened_at is not None:
         return False
-    invite.first_opened_at = now_utc_naive()
+    invite.first_opened_at = invite.last_opened_at = now_utc_naive()
     return True
+
+
+def mark_opened(invite: Invite) -> str | None:
+    """Record an opening, which the page reports every time it is drawn.
+    Returns what it is for the creator: "opened" the first time, "reopened"
+    when the recipient comes back after a while, None when it follows the
+    opening before it closely."""
+    if mark_seen(invite):
+        return "opened"
+    now = now_utc_naive()
+    before = invite.last_opened_at or invite.first_opened_at
+    invite.last_opened_at = now
+    return "reopened" if now - before >= REOPEN_QUIET else None
 
 
 def set_dodges(invite: Invite, template: TemplateInfo, count: object) -> None:

@@ -64,6 +64,9 @@
         </div>
         {% endif %}
         {% endif %}
+        {% if invite.last_opened_at and invite.last_opened_at != invite.first_opened_at %}
+        <p class="text-[13px] text-muted">Riaperto l'ultima volta {{ invite.last_opened_at | moment_text }}.</p>
+        {% endif %}
         {{ inv.dodges(invite) }}
     </section>
 

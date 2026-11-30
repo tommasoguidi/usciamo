@@ -261,6 +261,22 @@ def test_seen_is_marked_by_the_pages_report_and_only_once(client, db):
     assert db.get(Invite, invite.id).first_opened_at == first
 
 
+def test_every_opening_is_recorded_and_a_reload_is_not_a_new_one(db):
+    invite = build(db)
+    assert invites.mark_opened(invite) == "opened"
+    first = invite.first_opened_at
+    assert invite.last_opened_at == first
+    # Drawn again at once: the same visit. After a while: a new one.
+    assert invites.mark_opened(invite) is None
+    invite.last_opened_at -= invites.REOPEN_QUIET
+    assert invites.mark_opened(invite) == "reopened"
+    assert invite.first_opened_at == first and invite.last_opened_at > first - invites.REOPEN_QUIET
+    # An invite opened before openings were counted: the first one stands in.
+    invite.last_opened_at = None
+    invite.first_opened_at = first - invites.REOPEN_QUIET
+    assert invites.mark_opened(invite) == "reopened"
+
+
 def test_dodges_are_reported_as_a_running_count(client, db):
     invite = build(db)
     assert client.post(f"/i/{invite.token}/dodge", json={"count": 2}).status_code == 204

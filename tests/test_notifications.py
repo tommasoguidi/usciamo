@@ -207,7 +207,7 @@ def test_nothing_is_owed_without_keys_a_device_or_the_switch(db, monkeypatch, pu
     assert len(owed(db)) == 2
 
 
-def test_the_first_opening_is_owed_once_and_never_for_the_creators_own_look(client, guest, db, alice, push_on):
+def test_every_opening_is_owed_but_not_a_reload_nor_the_creators_own_look(client, guest, db, alice, push_on):
     device(db, alice)
     invite = make_invite(db, alice, published=True)
     # The creator's preview records nothing, so it owes nothing.
@@ -217,10 +217,33 @@ def test_the_first_opening_is_owed_once_and_never_for_the_creators_own_look(clie
     assert guest.post(f"/i/{invite.token}/seen").status_code == 204
     assert owed(db) == [(invite.id, "opened")]
     assert send(db) == 1 and owed(db) == []
-    # Opened again later: not news.
+    # Drawn again right away, a reload: the same visit.
     guest.post(f"/i/{invite.token}/seen")
     assert owed(db) == []
-    assert push_on.calls[0]["title"] == "Giulia ha aperto l'invito"
+
+    def later():
+        db.expire_all()
+        db.get(Invite, invite.id).last_opened_at -= invites.REOPEN_QUIET
+        db.commit()
+
+    # Back after a while: an opening the creator hears of, every time.
+    for _ in range(2):
+        later()
+        guest.post(f"/i/{invite.token}/seen")
+        guest.post(f"/i/{invite.token}/seen")
+        assert owed(db) == [(invite.id, "reopened")]
+        assert send(db) == 1
+    assert [call["title"] for call in push_on.calls] == [
+        "Giulia ha aperto l'invito", "Giulia ha riaperto l'invito", "Giulia ha riaperto l'invito",
+    ]
+    # In the tray a new opening takes the place of the one before.
+    assert {call["tag"] for call in push_on.calls} == {f"invite-{invite.id}-opened"}
+    # With the switch off no opening is owed, the first included.
+    db.get(User, alice.id).notify_opened = False
+    db.commit()
+    later()
+    guest.post(f"/i/{invite.token}/seen")
+    assert owed(db) == []
 
 
 def test_a_dodge_before_the_page_said_seen_counts_as_the_opening(guest, db, push_on):
@@ -229,6 +252,13 @@ def test_a_dodge_before_the_page_said_seen_counts_as_the_opening(guest, db, push
     invite = make_invite(db, user, published=True)
     assert guest.post(f"/i/{invite.token}/dodge", json={"count": 1}).status_code == 204
     assert owed(db) == [(invite.id, "opened")]
+    send(db)
+    # Only the first: a dodge long into a visit is not a new opening.
+    db.expire_all()
+    db.get(Invite, invite.id).last_opened_at -= invites.REOPEN_QUIET
+    db.commit()
+    guest.post(f"/i/{invite.token}/dodge", json={"count": 2})
+    assert owed(db) == []
 
 
 def test_an_answer_is_owed_and_a_different_one_is_a_change(guest, db, push_on):
@@ -258,7 +288,7 @@ def test_a_notification_names_who_and_what_happened_never_the_answer(db, push_on
     user = make_user(db)
     device(db, user)
     invite = make_invite(db, user, published=True, answer="no")
-    for kind in ("opened", "answered", "changed"):
+    for kind in ("opened", "reopened", "answered", "changed"):
         payload = notifications.payload_for(kind, invite)
         assert payload["title"].startswith("Giulia ") and payload["url"] == f"/invites/{invite.id}"
         said = (payload["title"] + payload["body"]).lower()
@@ -356,6 +386,12 @@ def test_opened_is_not_sent_when_the_answer_is_waiting_too(db, push_on):
     assert sorted((call["url"], call["title"]) for call in push_on.calls) == sorted(
         [(f"/invites/{other.id}", "Giulia ha aperto l'invito"), (f"/invites/{invite.id}", "Giulia ha risposto!")]
     )
+    assert owed(db) == []
+    # The same for coming back to it and changing the answer in one go.
+    for kind in ("reopened", "changed"):
+        notifications.owe(db, invite, kind)
+    db.commit()
+    assert send(db) == 1 and push_on.calls[-1]["title"] == "Giulia ha cambiato risposta"
     assert owed(db) == []
 
 

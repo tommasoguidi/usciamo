@@ -154,7 +154,8 @@ def devices(db: Session, user: User) -> list[PushSubscription]:
 # Each kind of notification: the creator's switch for it, and the kinds that
 # wait as one note.
 _KINDS = {
-    "opened": ("notify_opened", ("opened",)),
+    "opened": ("notify_opened", ("opened", "reopened")),
+    "reopened": ("notify_opened", ("opened", "reopened")),
     "answered": ("notify_answered", ("answered", "changed")),
     "changed": ("notify_answered", ("answered", "changed")),
     "turned_away": ("notify_turned_away", ("turned_away",)),
@@ -163,8 +164,9 @@ _KINDS = {
 
 def owe(db: Session, invite: Invite, kind: str) -> None:
     """Note that the invite's creator is owed a notification: "opened",
-    "answered", "changed" (an answer that replaces another) or "turned_away"
-    (another device tried to open the invite). Nothing is noted for a creator
+    "reopened" (the recipient came back to it), "answered", "changed" (an
+    answer that replaces another) or "turned_away" (another device tried to
+    open the invite). Nothing is noted for a creator
     with no device or with that kind switched off, and one note waits per
     invite and kind: what it will say is read when it is sent. The caller
     commits."""
@@ -189,6 +191,7 @@ def payload_for(kind: str, invite: Invite) -> dict:
     name = invite.recipient_name or "Qualcuno"
     title, body = {
         "opened": (f"{name} ha aperto l'invito", "Adesso si aspetta la risposta."),
+        "reopened": (f"{name} ha riaperto l'invito", "Lo sta guardando di nuovo."),
         "answered": (f"{name} ha risposto!", "Apri usciamo per leggere cosa ha detto."),
         "changed": (f"{name} ha cambiato risposta", "Apri usciamo per leggere cosa dice adesso."),
         "turned_away": (
@@ -196,7 +199,7 @@ def payload_for(kind: str, invite: Invite) -> dict:
             f"L'abbiamo mandato via. Se era {name} da un altro dispositivo, puoi sbloccarlo.",
         ),
     }[kind]
-    tag = {"opened": "opened", "turned_away": "device"}.get(kind, "answer")
+    tag = {"opened": "opened", "reopened": "opened", "turned_away": "device"}.get(kind, "answer")
     return {"title": title, "body": body, "url": f"/invites/{invite.id}", "tag": f"invite-{invite.id}-{tag}"}
 
 
@@ -223,8 +226,9 @@ def send_pending(db: Session, now: dt.datetime | None = None) -> int:
     answered = {note.invite_id for note in pending if note.kind in ("answered", "changed")}
     sent = 0
     for note in pending:
-        # "Opened" says nothing next to the answer that came right after it.
-        if now - note.created_at > EXPIRE or (note.kind == "opened" and note.invite_id in answered):
+        # An opening says nothing next to the answer that came right after it.
+        opening = note.kind in ("opened", "reopened")
+        if now - note.created_at > EXPIRE or (opening and note.invite_id in answered):
             db.delete(note)
             continue
         if note.attempts and now - note.tried_at < RETRY_AFTER[note.attempts - 1]:

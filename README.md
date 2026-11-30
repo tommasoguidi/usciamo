@@ -75,8 +75,8 @@ Working today:
       search in the wizard (the creator can listen before choosing) and
       played on the recipient's page at their first tap, with a button to
       keep it silent.
-- [x] Notifications for the creator when the invite is opened and when the
-      answer arrives (Web Push, switched on device by device), and a panel
+- [x] Notifications for the creator each time the invite is opened and when
+      the answer arrives (Web Push, switched on device by device), and a panel
       that can be kept on the phone's Home Screen like an app. A notification
       says that an answer came, never which: that is for the creator to open.
 - [x] One device per invite: the link opens only in the first browser that
