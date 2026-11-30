@@ -56,6 +56,12 @@
       } catch {
         // Not our JSON (a proxy's error page): keep the generic code.
       }
+      if (code === "not_yours") {
+        // Another device holds this invite. The link answers with the app's
+        // own notice: the page goes there, and the template is told nothing.
+        location.replace(api);
+        return new Promise(() => {});
+      }
       throw failure(code, response.status);
     }
     return response.status === 204 ? null : response.json();

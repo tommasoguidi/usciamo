@@ -269,6 +269,62 @@ def test_a_notification_names_who_and_what_happened_never_the_answer(db, push_on
     assert notifications.payload_for("opened", Invite(id=7))["title"].startswith("Qualcuno ")
 
 
+def test_a_device_turned_away_is_owed_once_in_a_while(guest, db, push_on):
+    user = make_user(db)
+    device(db, user)
+    invite = make_invite(db, user, published=True)
+    link = f"/i/{invite.token}"
+    guest.post(f"{link}/seen")
+    assert send(db) == 1 and owed(db) == []
+    with TestClient(app) as stranger:
+        # Fetching the notice is what a link preview does too: only the knock counts.
+        assert stranger.get(link).status_code == 403
+        assert owed(db) == []
+        stranger.post(f"{link}/knock")
+        stranger.post(f"{link}/knock")
+        assert owed(db) == [(invite.id, "turned_away")]
+        assert send(db) == 1
+        sent = push_on.calls[-1]
+        assert sent["title"] == "Invito per Giulia: qualcun altro ha provato ad aprirlo"
+        assert "puoi sbloccarlo" in sent["body"] and sent["url"] == f"/invites/{invite.id}"
+        assert sent["tag"] == f"invite-{invite.id}-device"
+        # Knocking again right away is not news; after a quiet while it is.
+        stranger.post(f"{link}/knock")
+        assert owed(db) == []
+        db.expire_all()
+        db.get(Invite, invite.id).turned_away_at -= invites.TURNED_AWAY_QUIET
+        db.commit()
+        stranger.post(f"{link}/knock")
+        assert owed(db) == [(invite.id, "turned_away")]
+        send(db)
+        # With its switch off the knock is still noted on the invite, and nothing is owed.
+        user = db.get(User, user.id)
+        user.notify_turned_away = False
+        db.get(Invite, invite.id).turned_away_at = None
+        db.commit()
+        stranger.post(f"{link}/knock")
+        assert owed(db) == []
+        db.expire_all()
+        assert db.get(Invite, invite.id).turned_away_at is not None
+
+
+def test_a_knock_is_not_sent_once_the_invite_is_untied_and_hides_no_opening(db, push_on):
+    user = make_user(db)
+    device(db, user)
+    invite, other = make_invite(db, user, published=True), make_invite(db, user, published=True)
+    invites.tie_to_device(invite)
+    for target, kind in ((invite, "opened"), (invite, "turned_away"), (other, "turned_away")):
+        notifications.owe(db, target, kind)
+    db.commit()
+    assert owed(db) == [(invite.id, "opened"), (invite.id, "turned_away"), (other.id, "turned_away")]
+    # The other invite is held by nobody (any more): there is nobody to let in.
+    assert send(db) == 2 and owed(db) == []
+    assert [call["title"] for call in push_on.calls] == [
+        "Giulia ha aperto l'invito",
+        "Invito per Giulia: qualcun altro ha provato ad aprirlo",
+    ]
+
+
 # --- Sending ---
 
 
@@ -456,11 +512,13 @@ def test_subscribing_trying_choosing_and_unsubscribing(client, db, alice, push_o
     push_on.fail = 503
     assert client.post("/notifications/test").json()["ok"] is False
 
-    # Both kinds are on until switched off; each switch saves the two together.
-    assert page.count("data-pref") >= 2 and page.count(" checked") == 2
-    assert client.post("/settings/notifications/prefs", data={"opened": "0", "answered": "1"}).status_code == 204
+    # Every kind is on until switched off; each switch saves them all together.
+    assert page.count("data-pref") >= 3 and page.count(" checked") == 3
+    prefs = {"opened": "0", "answered": "1", "turned_away": "0"}
+    assert client.post("/settings/notifications/prefs", data=prefs).status_code == 204
     db.expire_all()
-    assert (db.get(User, alice.id).notify_opened, db.get(User, alice.id).notify_answered) == (False, True)
+    user = db.get(User, alice.id)
+    assert (user.notify_opened, user.notify_answered, user.notify_turned_away) == (False, True, False)
     assert client.get("/settings/notifications").text.count(" checked") == 1
 
     refused = client.post("/notifications/subscribe", json={"endpoint": "https://example.com/x", "keys": {"p256dh": P256DH, "auth": AUTH}})
@@ -588,7 +646,7 @@ def test_privacy_says_what_notifications_keep_and_carry(guest):
 
 
 def test_the_migration_adds_the_notification_switches():
-    columns = ("notify_opened", "notify_answered")
+    columns = ("notify_opened", "notify_answered", "notify_turned_away")
     with db_engine.engine.begin() as connection:
         connection.execute(text("INSERT INTO users (username, hashed_password, is_admin, session_version) VALUES ('old', 'x', 0, 0)"))
         for column in columns:
@@ -597,6 +655,7 @@ def test_the_migration_adds_the_notification_switches():
     db_engine._run_migrations()
     db_engine._run_migrations()  # running it again finds nothing to do
     assert set(columns) <= {c["name"] for c in inspect(db_engine.engine).get_columns("users")}
-    # Who was there before has both on.
+    # Who was there before has them all on.
     with db_engine.engine.begin() as connection:
-        assert connection.execute(text("SELECT notify_opened, notify_answered FROM users")).one() == (1, 1)
+        switches = connection.execute(text(f"SELECT {', '.join(columns)} FROM users")).one()
+        assert switches == (1, 1, 1)

@@ -80,6 +80,20 @@ def _run_migrations():
                     text(f"ALTER TABLE users ADD COLUMN {column} BOOLEAN NOT NULL DEFAULT 1")
                 )
 
+    # 4. One device per invite: the key of the browser that holds it, the last
+    # time another one was turned away, and the switch for hearing about it.
+    # Invites published before this are tied by whoever opens them next.
+    present = {c["name"] for c in inspector.get_columns("invites")}
+    devices = {"device_key_hash": "VARCHAR", "turned_away_at": "DATETIME"}
+    with engine.begin() as connection:
+        for column, kind in devices.items():
+            if column not in present:
+                connection.execute(text(f"ALTER TABLE invites ADD COLUMN {column} {kind}"))
+        if "notify_turned_away" not in {c["name"] for c in inspector.get_columns("users")}:
+            connection.execute(
+                text("ALTER TABLE users ADD COLUMN notify_turned_away BOOLEAN NOT NULL DEFAULT 1")
+            )
+
 
 def seed_admin():
     """Bootstrap the admin account from ADMIN_USERNAME / ADMIN_PASSWORD.

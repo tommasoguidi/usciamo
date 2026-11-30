@@ -13,6 +13,9 @@ the same numbers, keep the two in sync.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import hmac
+import secrets
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, selectinload
@@ -363,6 +366,56 @@ def delete_all_of(db: Session, owner_id: int) -> int:
     """Remove every invite of a creator, with slots, options and answers (the
     database cascades). Part of deleting an account."""
     return db.query(Invite).filter(Invite.owner_id == owner_id).delete()
+
+
+# --- One device per invite ---
+
+# A recipient has no account, so the invite is tied to the first browser that
+# opens it: that browser is left a random key (a cookie, set by the landing)
+# and the invite keeps the key's hash. A link passed on opens nowhere else,
+# until the creator unties the invite.
+
+# How long the creator is not told again that a device was turned away.
+TURNED_AWAY_QUIET = dt.timedelta(hours=1)
+
+
+def _key_hash(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def admits(invite: Invite, key: str | None) -> bool:
+    """Whether the browser holding `key` may open the invite: any browser
+    while no device holds it, then only the one that does."""
+    if invite.device_key_hash is None:
+        return True
+    return bool(key) and hmac.compare_digest(invite.device_key_hash, _key_hash(key))
+
+
+def tie_to_device(invite: Invite) -> str | None:
+    """Tie an invite that no device holds to the browser opening it now.
+    Returns the key to leave in that browser, None if the invite is held."""
+    if invite.device_key_hash is not None:
+        return None
+    key = secrets.token_urlsafe(32)
+    invite.device_key_hash = _key_hash(key)
+    invite.turned_away_at = None
+    return key
+
+
+def turn_away(invite: Invite) -> bool:
+    """Note that another device tried to open a held invite. True when it is
+    news for the creator: the first try, or one after a quiet while."""
+    now = now_utc_naive()
+    news = invite.turned_away_at is None or now - invite.turned_away_at >= TURNED_AWAY_QUIET
+    invite.turned_away_at = now
+    return news
+
+
+def untie(invite: Invite) -> None:
+    """The creator lets go of the device: the next browser that opens the
+    invite holds it, and the one that did no longer opens it."""
+    invite.device_key_hash = None
+    invite.turned_away_at = None
 
 
 # --- The recipient's side: seen, dodges, the answer ---

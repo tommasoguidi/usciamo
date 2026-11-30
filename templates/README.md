@@ -146,6 +146,11 @@ await usciamo.answer({ ... });          // send the answer, see below
 deleted invite): show something kinder than an empty page. Draw nothing that
 depends on the invite before it resolves.
 
+An invite opens on one device, the first that opens it. On any other the app
+answers with a notice of its own, and should your page already be loaded there
+the SDK leaves it for that notice: a template never draws for a stranger, and
+has nothing to do about it.
+
 You never need to know in which mode the SDK runs, it behaves the same in all
 three. For a recipient everything is recorded. When the invite's creator looks
 at their own invite (the wizard's "Anteprima") nothing is, and the SDK says so

@@ -7,10 +7,13 @@ asks `/i/<token>/data` for the invite, and posts back what happens: the page
 was seen, the No was dodged, the answer. Template files are served as they
 are, under a Content-Security-Policy that lets them load only their own bundle.
 
-A published invite answers to anyone who has the link: the token in the address
-is the only credential. A draft answers to its owner only, which is how the
-wizard previews it. The owner's session always gets "preview" as its mode, and
-whatever it posts is checked and then dropped.
+A published invite answers to whoever has the link, on one device: the first
+browser that opens it is left a key (a cookie of that invite's own addresses),
+and from then on the link opens there only, until the creator unties it. Any
+other browser gets a notice and none of the invite. A draft answers to its
+owner only, which is how the wizard previews it. The owner's session always
+gets "preview" as its mode: whatever it posts is checked and then dropped, and
+it neither takes the invite nor is kept out of it.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
+from usciamo.config import SESSION_HTTPS_ONLY
 from usciamo.database.engine import get_db
 from usciamo.database.models import Invite, User
 from usciamo.landing import catalog, contract
@@ -90,6 +94,30 @@ SHELL_CSP = (
 )
 NOTICE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
+# The cookie holding the key of the browser an invite is tied to. Its path is
+# the invite's link, so one name serves every invite a browser holds and each
+# key travels only with requests about its own invite.
+DEVICE_COOKIE = "usciamo_device"
+# As long as browsers keep a cookie (Chrome's cap); renewed at every visit.
+DEVICE_COOKIE_SECONDS = 400 * 24 * 3600
+
+# What the notice for a turned-away browser does: it tells the app once it is
+# on screen. Fetching the notice tells nothing, since link previews fetch it too.
+_KNOCK = """(function () {
+  function knock() {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", knock);
+    fetch(document.body.dataset.knock, { method: "POST", keepalive: true }).catch(function () {});
+  }
+  document.addEventListener("visibilitychange", knock);
+  knock();
+})();"""
+_KNOCK_HASH = base64.b64encode(hashlib.sha256(_KNOCK.encode()).digest()).decode()
+STRANGER_CSP = (
+    f"default-src 'none'; script-src 'sha256-{_KNOCK_HASH}'; connect-src 'self'; "
+    "style-src 'unsafe-inline'; img-src data:; base-uri 'none'"
+)
+
 # No title, no description, no image, an empty icon: a chat app that fetches
 # the link finds nothing to build a preview from (it does not run the script).
 _SHELL = """<!doctype html>
@@ -122,6 +150,38 @@ body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; paddin
 <body><div><p>{text}</p>{back}</div></body>
 </html>
 """
+# For a browser that is not the one the invite is tied to. It names nobody:
+# whoever reads it has the link and nothing else.
+_STRANGER = """<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title></title>
+<link rel="icon" href="data:,">
+<style>
+body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
+       box-sizing: border-box; background: #fff6f8; color: #3d2335;
+       font: 1.05rem/1.5 ui-rounded, system-ui, sans-serif; text-align: center; }}
+main {{ max-width: 22rem; }}
+.face {{ margin: 0; font-size: 4.5rem; line-height: 1; animation: no 1.1s ease-in-out 0.3s 2; }}
+h1 {{ margin: 0.75rem 0 0.25rem; font-size: 2.4rem; line-height: 1.1; font-weight: 800; color: #c2185b; }}
+.lead {{ margin: 0; font-size: 1.2rem; font-weight: 700; }}
+.hint {{ margin: 1.5rem 0 0; font-size: 0.9rem; color: #7a5a6c; }}
+@keyframes no {{ 0%, 100% {{ transform: rotate(0); }} 25% {{ transform: rotate(-12deg); }} 75% {{ transform: rotate(12deg); }} }}
+@media (prefers-reduced-motion: reduce) {{ .face {{ animation: none; }} }}
+</style>
+</head>
+<body data-knock="{knock}"><main>
+<p class="face" aria-hidden="true">&#x1F645;</p>
+<h1>Pussa via!</h1>
+<p class="lead">Questo invito non è per te.</p>
+<p class="hint">Se invece è per te, riaprilo da dove l'hai aperto la prima volta, oppure chiedi a chi te l'ha mandato di sbloccarlo.</p>
+{back}</main><script>{script}</script></body>
+</html>
+"""
+
 # For a creator who is logged in: inside the app on a Home Screen a notice
 # would otherwise be a page with no way out.
 _NOTICE_BACK = '<p><a href="/" style="color: #c2185b; font-weight: 600;">Torna a usciamo</a></p>'
@@ -147,6 +207,32 @@ def _not_found(user: User | None) -> HTMLResponse:
     return _notice("Questo invito non esiste, o non esiste più.", 404, user)
 
 
+def _stranger(invite: Invite, user: User | None) -> HTMLResponse:
+    """The answer to a browser that is not the one the invite is tied to."""
+    page = _STRANGER.format(
+        knock=f"/i/{invite.token}/knock", back=_NOTICE_BACK if user else "", script=_KNOCK
+    )
+    headers = {**PRIVATE_HEADERS, "Content-Security-Policy": STRANGER_CSP}
+    return HTMLResponse(page, status_code=403, headers=headers)
+
+
+def _key(request: Request) -> str | None:
+    return request.cookies.get(DEVICE_COOKIE)
+
+
+def _kept_out(request: Request, invite: Invite, mode: str) -> bool:
+    """Whether this visitor is another device than the one holding the invite.
+    Its owner never is: a preview is not a visit."""
+    return mode == "live" and not invites.admits(invite, _key(request))
+
+
+def _leave_key(response: Response, token: str, key: str) -> None:
+    response.set_cookie(
+        DEVICE_COOKIE, key, max_age=DEVICE_COOKIE_SECONDS, path=f"/i/{token}",
+        secure=SESSION_HTTPS_ONLY, httponly=True, samesite="lax",
+    )
+
+
 def _viewable(db: Session, token: str, user: User | None) -> tuple[Invite, str] | None:
     """The invite behind a token if this visitor may see it, with the mode the
     SDK must run in: "preview" for its owner, "live" for everyone else."""
@@ -169,12 +255,17 @@ def template_url(slug: str, revision: str, path: str = ENTRY) -> str:
 
 @router.get("/i/{token}", response_class=HTMLResponse)
 def invite_shell(
-    token: str, db: Session = Depends(get_db), user: User | None = Depends(get_current_user)
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user),
 ):
     found = _viewable(db, token, user)
     if found is None:
         return _not_found(user)
-    invite, _mode = found
+    invite, mode = found
+    if _kept_out(request, invite, mode):
+        return _stranger(invite, user)
     template = catalog.resolve(invite.template_slug)
     if template is None:
         if invite.is_draft:
@@ -183,15 +274,23 @@ def invite_shell(
         logger.error(f"Invite {invite.id}: template {invite.template_slug!r} is not on disk.")
         return _notice("Questo invito non è disponibile in questo momento.", 503, user)
     go = f"{template_url(template.slug, template.revision)}#{invite.token}"
-    return HTMLResponse(
+    response = HTMLResponse(
         _SHELL.format(go=escape(go, quote=True), script=_HANDOVER),
         headers={**PRIVATE_HEADERS, "Content-Security-Policy": SHELL_CSP},
     )
+    # The browser that holds the invite keeps its key for as long as it comes
+    # back. Opening the link ties nothing: that is for what the page reports.
+    if mode == "live" and invite.is_tied:
+        _leave_key(response, invite.token, _key(request))
+    return response
 
 
 @router.get("/i/{token}/data")
 def invite_data(
-    token: str, db: Session = Depends(get_db), user: User | None = Depends(get_current_user)
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user),
 ):
     """What the SDK hands to the template, and the mode it must run in."""
     found = _viewable(db, token, user)
@@ -199,6 +298,9 @@ def invite_data(
     if found is None or template is None:
         return JSONResponse({"error": "not_found"}, status_code=404, headers=PRIVATE_HEADERS)
     invite, mode = found
+    if _kept_out(request, invite, mode):
+        # The SDK leaves the page for the link, which answers with the notice.
+        return _error("not_yours", 403)
     return JSONResponse(
         {
             "mode": mode,
@@ -240,7 +342,7 @@ async def json_body(request: Request) -> object:
         return _error("shape", 422)
 
 
-def _target(db: Session, token: str, user: User | None):
+def _target(request: Request, db: Session, token: str, user: User | None):
     """The invite a report is about, its template, and whether to record it:
     (invite, template, record), or the response that refuses the report.
     Reports from the owner's session are never recorded."""
@@ -248,10 +350,24 @@ def _target(db: Session, token: str, user: User | None):
     if found is None:
         return _error("not_found", 404)
     invite, mode = found
+    if _kept_out(request, invite, mode):
+        return _error("not_yours", 403)
     template = catalog.resolve(invite.template_slug)
     if template is None:
         return _error("template", 503)
     return invite, template, mode == "live"
+
+
+def _recorded(db: Session, invite: Invite) -> Response:
+    """Commit what a visitor's page reported. A report about an invite no
+    device holds makes this browser the one that does: it leaves with the key."""
+    token = invite.token
+    key = invites.tie_to_device(invite)
+    db.commit()
+    response = _done()
+    if key:
+        _leave_key(response, token, key)
+    return response
 
 
 def _answer_state(invite) -> tuple | None:
@@ -265,17 +381,38 @@ def _answer_state(invite) -> tuple | None:
 
 @router.post("/i/{token}/seen")
 def report_seen(
-    token: str, db: Session = Depends(get_db), user: User | None = Depends(get_current_user)
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user),
 ):
     """Sent by the SDK once the template has drawn the invite: the only thing
     that marks it seen."""
-    target = _target(db, token, user)
+    target = _target(request, db, token, user)
     if isinstance(target, Response):
         return target
     invite, _template, record = target
-    if record:
-        if invites.mark_seen(invite):
-            notifications.owe(db, invite, "opened")
+    if not record:
+        return _done()
+    if invites.mark_seen(invite):
+        notifications.owe(db, invite, "opened")
+    return _recorded(db, invite)
+
+
+@router.post("/i/{token}/knock")
+def report_knock(
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user),
+):
+    """Sent by the notice a turned-away browser gets, once it is on screen.
+    Always the same answer: it says nothing about the invite."""
+    found = _viewable(db, token, user)
+    if found is not None and _kept_out(request, *found):
+        invite = found[0]
+        if invites.turn_away(invite):
+            notifications.owe(db, invite, "turned_away")
         db.commit()
     return _done()
 
@@ -283,12 +420,13 @@ def report_seen(
 @router.post("/i/{token}/dodge")
 def report_dodge(
     token: str,
+    request: Request,
     body: object = Depends(json_body),
     db: Session = Depends(get_db),
     user: User | None = Depends(get_current_user),
 ):
     """The page's running count of dodged Nos: {"count": 3}."""
-    target = _target(db, token, user)
+    target = _target(request, db, token, user)
     if isinstance(target, Response):
         return target
     if isinstance(body, Response):
@@ -301,25 +439,25 @@ def report_dodge(
     except InviteError as e:
         db.rollback()
         return _error(e.code, 422)
-    if record:
-        # A dodge is proof enough that the invite was opened, should the
-        # page's own notice have been lost.
-        if invites.mark_seen(invite):
-            notifications.owe(db, invite, "opened")
-        db.commit()
-    else:
+    if not record:
         db.rollback()
-    return _done()
+        return _done()
+    # A dodge is proof enough that the invite was opened, should the page's
+    # own notice have been lost.
+    if invites.mark_seen(invite):
+        notifications.owe(db, invite, "opened")
+    return _recorded(db, invite)
 
 
 @router.post("/i/{token}/answer")
 def report_answer(
     token: str,
+    request: Request,
     body: object = Depends(json_body),
     db: Session = Depends(get_db),
     user: User | None = Depends(get_current_user),
 ):
-    target = _target(db, token, user)
+    target = _target(request, db, token, user)
     if isinstance(target, Response):
         return target
     if isinstance(body, Response):
@@ -332,10 +470,9 @@ def report_answer(
             # The same answer sent again is not news.
             if _answer_state(invite) != before:
                 notifications.owe(db, invite, "answered" if before is None else "changed")
-            db.commit()
-        else:
-            # A preview still learns whether its answer would have been accepted.
-            invites.check_answer(invite, template, body)
+            return _recorded(db, invite)
+        # A preview still learns whether its answer would have been accepted.
+        invites.check_answer(invite, template, body)
     except InviteError as e:
         db.rollback()
         return _error(e.code, 422)

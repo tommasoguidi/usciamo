@@ -44,7 +44,8 @@ def test_the_link_answers_with_a_bare_shell_that_hands_over_to_the_template(clie
     assert resp.headers["cache-control"] == "no-store"
     assert resp.headers["x-robots-tag"] == "noindex, nofollow"
     assert resp.headers["referrer-policy"] == "no-referrer"
-    # A recipient gets no cookie.
+    # Opening the link leaves no cookie: the key of the device comes with
+    # what the page reports (test_one_device.py).
     assert "set-cookie" not in resp.headers
 
 

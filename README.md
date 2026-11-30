@@ -79,6 +79,9 @@ Working today:
       answer arrives (Web Push, switched on device by device), and a panel
       that can be kept on the phone's Home Screen like an app. A notification
       says that an answer came, never which: that is for the creator to open.
+- [x] One device per invite: the link opens only in the first browser that
+      opens it, and a forwarded link shows anyone else the door. The creator
+      is told when that happens, and can untie the invite for another device.
 
 On the way, roughly in this order:
 
@@ -88,7 +91,8 @@ On the way, roughly in this order:
 A few principles hold throughout:
 
 - **Minimal data.** Creators have a username and a password hash. Recipients
-  have only the first name the creator typed and what they answer. No email, no
+  have only the first name the creator typed and what they answer, and their
+  browser keeps one cookie: a random key that ties the invite to it. No email, no
   analytics, no trackers, no third-party assets. The one exception is the
   song, when the creator wants one: its preview is streamed from Apple by the
   browser that plays it, and only after a tap. Notifications, off until a

@@ -251,10 +251,12 @@ def test_seen_is_marked_by_the_pages_report_and_only_once(client, db):
     invite = build(db)
     resp = client.post(f"/i/{invite.token}/seen")
     assert resp.status_code == 204 and resp.content == b""
-    assert resp.headers["cache-control"] == "no-store" and "set-cookie" not in resp.headers
+    assert resp.headers["cache-control"] == "no-store"
     assert state(db, invite) == ("seen", 0)
     first = db.get(Invite, invite.id).first_opened_at
-    client.post(f"/i/{invite.token}/seen")
+    # The first report left this browser the invite's key (test_one_device.py);
+    # the second has nothing to leave.
+    assert "set-cookie" not in client.post(f"/i/{invite.token}/seen").headers
     db.expire_all()
     assert db.get(Invite, invite.id).first_opened_at == first
 

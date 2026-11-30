@@ -35,6 +35,7 @@ class User(Base):
     # switched them on (services/notifications.py).
     notify_opened = Column(Boolean, default=True, server_default="1", nullable=False)
     notify_answered = Column(Boolean, default=True, server_default="1", nullable=False)
+    notify_turned_away = Column(Boolean, default=True, server_default="1", nullable=False)
 
     codes_created = relationship(
         "SignupCode", foreign_keys="SignupCode.created_by", back_populates="creator"
@@ -119,6 +120,12 @@ class Invite(Base):
     first_opened_at = Column(DateTime, nullable=True)
     archived_at = Column(DateTime, nullable=True)
 
+    # One device per invite: the hash of the key left in the first browser
+    # that opened it (None until then, and again once the creator unties it),
+    # and the last time another browser was turned away.
+    device_key_hash = Column(String, nullable=True)
+    turned_away_at = Column(DateTime, nullable=True)
+
     # passive_deletes: the database cascades (ON DELETE CASCADE), also for the
     # bulk deletes that never load these rows.
     slots = relationship(
@@ -148,6 +155,11 @@ class Invite(Base):
     @property
     def has_song(self) -> bool:
         return self.song_track_id is not None
+
+    @property
+    def is_tied(self) -> bool:
+        """Whether a device holds the invite: no other one opens it."""
+        return self.device_key_hash is not None
 
     @property
     def status(self) -> str:

@@ -67,10 +67,35 @@
         {{ inv.dodges(invite) }}
     </section>
 
+    {# One device per invite: who holds it, whether someone else tried, and the
+       creator's way to hand it to another device. #}
+    {% if invite.is_tied %}
+    <section id="device" class="{{ ui.card }} p-4 space-y-2.5">
+        <h2 class="text-base font-extrabold">Un dispositivo solo</h2>
+        {% if invite.turned_away_at %}
+        <div class="px-4 py-3 rounded-xl text-sm border bg-peach border-orange-200 text-ink" role="status">
+            <p class="font-bold">Qualcun altro ha provato ad aprirlo.</p>
+            <p>È successo {{ invite.turned_away_at | moment_text }}, da un dispositivo diverso da quello che l'ha aperto per primo: l'abbiamo mandato via.</p>
+        </div>
+        <p class="text-sm text-muted">Se era {{ invite.recipient_name }} da un altro telefono o da un altro browser, sbloccalo.</p>
+        {% else %}
+        <p class="text-sm text-muted">L'invito è legato al dispositivo che l'ha aperto per primo: dagli altri non si apre.</p>
+        {% endif %}
+        <form method="post" action="/invites/{{ invite.id }}/untie">
+            <button type="submit" class="{{ ui.btn_secondary }}"
+                    data-confirm="Sbloccare l'invito? Il prossimo dispositivo che lo apre prende il posto di quello di adesso, che non potrà più aprirlo."
+                    data-confirm-label="Sblocca">Sblocca per un altro dispositivo</button>
+        </form>
+    </section>
+    {% endif %}
+
     <section class="{{ ui.card }} p-4 space-y-3">
         <div>
             <h2 class="text-base font-extrabold">{{ "Il link" if invite.response else "Il link è pronto" }}</h2>
             <p class="text-sm text-muted">Mandalo tu, dove preferisci: noi non inviamo nulla.</p>
+            {% if not invite.is_tied %}
+            <p class="text-sm text-muted">Si apre da un dispositivo solo: {{ "il prossimo" if invite.first_opened_at else "il primo" }} che lo apre.</p>
+            {% endif %}
         </div>
         <p class="px-3 py-2.5 rounded-xl bg-bg border border-line text-sm break-all select-all">{{ link }}</p>
         <div class="grid grid-cols-2 gap-3">
@@ -78,7 +103,7 @@
             <button type="button" class="{{ ui.btn_primary }}" data-url="{{ link }}" onclick="shareLink(this.dataset.url, 'Ho un invito per te', this)">Condividi</button>
         </div>
         <a href="/i/{{ invite.token }}" class="{{ ui.btn_secondary }} block text-center">Anteprima</a>
-        <p class="text-sm text-muted">Aperto da te, il link non registra nulla: è un'anteprima.</p>
+        <p class="text-sm text-muted">Aperto da te, da qui, il link non registra nulla e non conta come dispositivo: è un'anteprima.</p>
     </section>
 
     {% set editable = false %}

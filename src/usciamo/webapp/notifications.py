@@ -81,6 +81,11 @@ KINDS = {
         "Quando risponde",
         "All'arrivo della risposta, e ogni volta che la cambia.",
     ),
+    "turned_away": (
+        "notify_turned_away",
+        "Quando qualcun altro prova ad aprirlo",
+        "Un invito si apre da un dispositivo solo: ti diciamo se ne arriva un secondo.",
+    ),
 }
 
 
@@ -110,9 +115,11 @@ def save_preferences(
     user: User = Depends(require_user),
     opened: str = Form("0"),
     answered: str = Form("0"),
+    turned_away: str = Form("0"),
 ):
     user.notify_opened = opened == "1"
     user.notify_answered = answered == "1"
+    user.notify_turned_away = turned_away == "1"
     db.commit()
     return Response(status_code=204)
 
