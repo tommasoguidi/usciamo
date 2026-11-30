@@ -234,8 +234,10 @@ one), unless they tapped "Senza musica" first, and it never starts while the
 player is not on screen. A phone plays it even when set to silent, which is
 why the way out comes before the sound: an opening screen gives that first tap
 a reason, and shows the player before it. You may also keep the player out of
-the opening screen: the tap that leaves it then starts nothing, and the song
-begins at the first tap made with the player in view.
+the opening screen and bring it up with the tap that leaves it: the song then
+starts with that tap, as the player appears, provided the tap is handled as a
+`click` that is left to reach the document (no `stopPropagation`); otherwise
+it starts at the next tap.
 
 Restyle the five pieces as you like, and hide none of them. The link and the
 credit may be small print, as in the templates here, as long as they stay with
@@ -336,7 +338,8 @@ them has moved.
   draws its player in the element you mark (see Song): keep it visible on
   every screen from the moment you show it, the endings included, every piece
   of it readable, the button first of all. Only an opening screen may do
-  without it, and nothing sounds there. A template makes no other sound.
+  without it, and nothing sounds while it is out of sight. A template makes no
+  other sound.
 - **Phones first.** It must work from 320 px wide, with touch, mouse and keyboard.
   Names, places and notes are typed by people and may hold a word longer than
   the screen (a pasted address): let it break, with `overflow-wrap: anywhere`,

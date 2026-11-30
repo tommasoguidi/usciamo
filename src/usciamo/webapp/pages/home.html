@@ -62,7 +62,7 @@
         <div class="relative z-10 flex gap-2">
             <button type="button" data-text="{{ webapp_url }}/i/{{ invite.token }}" onclick="copyText(this.dataset.text, this)"
                     class="min-h-[40px] px-3.5 rounded-xl bg-surface border border-line text-sm font-bold hover:bg-bg active:bg-line/40 transition-colors">Copia link</button>
-            <a href="/i/{{ invite.token }}" target="_blank" rel="noopener noreferrer"
+            <a href="/i/{{ invite.token }}"
                class="min-h-[40px] px-3.5 inline-flex items-center rounded-xl bg-surface border border-line text-sm font-bold hover:bg-bg active:bg-line/40 transition-colors">Anteprima</a>
         </div>
         {% endif %}

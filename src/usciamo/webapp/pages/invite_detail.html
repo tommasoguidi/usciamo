@@ -77,7 +77,7 @@
             <button type="button" class="{{ ui.btn_secondary }}" data-text="{{ link }}" onclick="copyText(this.dataset.text, this)">Copia</button>
             <button type="button" class="{{ ui.btn_primary }}" data-url="{{ link }}" onclick="shareLink(this.dataset.url, 'Ho un invito per te', this)">Condividi</button>
         </div>
-        <a href="/i/{{ invite.token }}" target="_blank" rel="noopener noreferrer" class="{{ ui.btn_secondary }} block text-center">Anteprima</a>
+        <a href="/i/{{ invite.token }}" class="{{ ui.btn_secondary }} block text-center">Anteprima</a>
         <p class="text-sm text-muted">Aperto da te, il link non registra nulla: è un'anteprima.</p>
     </section>
 

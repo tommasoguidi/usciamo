@@ -291,15 +291,20 @@ def test_the_panel_links_to_the_preview(client, db):
     bare = invites.create_draft(db, owner, recipient_name="Bea")
     db.commit()
 
-    def preview(invite):
-        return f'href="/i/{invite.token}" target="_blank" rel="noopener noreferrer"'
+    def previews(page: str, invite) -> bool:
+        """Whether the page links the invite's preview, in the window the panel
+        is in: a new tab would be a second window of the app on a Home Screen,
+        with no way back from it."""
+        link = re.search(rf'<a href="/i/{invite.token}"[^>]*>', page)
+        assert link is None or "target=" not in link.group(), link.group()
+        return link is not None
 
-    assert preview(draft) in client.get(f"/invites/{draft.id}/review").text
-    assert preview(sent) in client.get(f"/invites/{sent.id}").text
+    assert previews(client.get(f"/invites/{draft.id}/review").text, draft)
+    assert previews(client.get(f"/invites/{sent.id}").text, sent)
     # A draft with no style has nothing to preview.
     assert "Anteprima" not in client.get(f"/invites/{bare.id}/review").text
     home = client.get("/").text
-    assert preview(sent) in home and preview(draft) not in home
+    assert previews(home, sent) and not previews(home, draft)
 
 
 def test_the_routes_module_serves_only_known_file_types():

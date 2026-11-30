@@ -155,27 +155,26 @@
     modePill.append(close);
   }
 
-  // Back to where the creator came from. With a page before this one (the
-  // app on a Home Screen opens the preview in its only window) that is a step
-  // back; without one the preview has a tab of its own, and closing it shows
-  // the panel again. Should neither work, the invite's own page in the panel.
+  // Back to where the creator came from: the panel opens a preview in the
+  // window it is in, so that is a step back. With no page before this one
+  // (the link opened by hand in a tab of its own) the way out is the invite's
+  // page in the panel. Never by closing the window: in the app on a Home
+  // Screen that closes the app.
   function leavePreview(back) {
     const fallBack = () => location.assign(back);
     const canGoBack = window.navigation && typeof navigation.canGoBack === "boolean"
       ? navigation.canGoBack
       : history.length > 1;
-    let timer;
-    if (canGoBack) {
-      // A step that stays on this page (a template with history of its own)
-      // is not a way out.
-      addEventListener("popstate", fallBack, { once: true });
-      history.back();
-      // Long enough for the page before to arrive on a slow connection.
-      timer = setTimeout(fallBack, 2500);
-    } else {
-      window.close();
-      timer = setTimeout(fallBack, 300);
+    if (!canGoBack) {
+      fallBack();
+      return;
     }
+    // A step that stays on this page (a template with history of its own) is
+    // not a way out.
+    addEventListener("popstate", fallBack, { once: true });
+    history.back();
+    // Long enough for the page before to arrive on a slow connection.
+    const timer = setTimeout(fallBack, 2500);
     // A browser may keep this page alive to come back to: nothing is left to
     // fire then.
     addEventListener("pagehide", () => {
@@ -261,9 +260,10 @@
 
   function startSong() {
     // No sound without a visible way to stop it. A template may bring the
-    // player up after its opening: the tap that does starts nothing, the next
-    // one will. Only a player still out of sight once that tap is over (its
-    // click comes a moment after its pointerup) is worth telling an author.
+    // player up with the tap that leaves its opening: the song then starts
+    // once its handler has run (see setUpSong). Only a player still out of
+    // sight when that tap is over (its click comes a moment after its
+    // pointerup) is worth telling an author.
     if (song.slot.getClientRects().length === 0) {
       setTimeout(() => {
         if (song && song.state === "waiting" && song.slot.getClientRects().length === 0) {
@@ -355,6 +355,10 @@
     // pointerup as well, for a page that cancels the click of some tap.
     document.addEventListener("click", onFirstTap, true);
     document.addEventListener("pointerup", onFirstTap, true);
+    // And the click once more on its way out, after the template's own
+    // handlers: a tap that brought the player into view starts the song too,
+    // still inside the tap, which is where a browser lets sound begin.
+    document.addEventListener("click", onFirstTap);
     document.addEventListener("visibilitychange", onSongVisibility);
   }
 

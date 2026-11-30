@@ -7,25 +7,22 @@ import re
 import pytest
 from conftest import make_invite, make_user, starter_template
 
-from usciamo.database.models import Invite
+from usciamo.database.models import Invite, User
 from usciamo.services import invites
 from usciamo.services.songs import Song
 
 from .conftest import NARROW
 
-playwright = pytest.importorskip("playwright.sync_api", reason="needs Playwright")
-expect = playwright.expect
+expect = pytest.importorskip("playwright.sync_api", reason="needs Playwright").expect
 
 SONG = Song(
     41663237, "Nel blu dipinto di blu (Volare)", "Domenico Modugno",
     "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/volare.m4a",
     "https://music.apple.com/it/album/x/1?i=41663237",
 )
-# A window that must not be closed, as the only one of the app on a Home
-# Screen: an attempt shows among the page's problems.
+# The window is never to be closed: it may be the only one of the app on a
+# Home Screen. An attempt shows among the page's problems.
 NO_CLOSING = 'window.close = () => console.error("window.close() was called");'
-# A browser that does not let a page close its tab.
-CLOSING_REFUSED = "window.close = () => {};"
 
 
 @pytest.fixture
@@ -60,17 +57,17 @@ def close_button(page):
     return page.get_by_role("button", name="Chiudi", exact=True)
 
 
-def open_in_this_window(page, link):
-    """Follows a link to the preview the way the app on a Home Screen does: it
-    has one window, so the link's wish for a new tab is not granted."""
-    link.evaluate("a => a.removeAttribute('target')")
-    link.tap()
+def open_preview(page):
+    """Taps the panel's "Anteprima": the preview takes the place of the page,
+    in the same window."""
+    page.get_by_role("link", name="Anteprima").tap()
     expect(close_button(page)).to_be_visible()
+    assert len(page.context.pages) == 1
 
 
 def test_a_preview_says_so_and_closing_it_leads_back_to_the_list_it_was_opened_from(creator, invite, db, panel):
     page = creator("/?f=waiting", script=NO_CLOSING)
-    open_in_this_window(page, page.get_by_role("link", name="Anteprima"))
+    open_preview(page)
     expect(page.get_by_text("Anteprima: non registra nulla")).to_be_visible()
     expect(page.locator("[data-usciamo-song]")).to_have_attribute("data-state", "waiting")
     close_button(page).tap()
@@ -87,7 +84,7 @@ def test_a_preview_says_so_and_closing_it_leads_back_to_the_list_it_was_opened_f
 
 def test_opened_from_the_invites_page_it_closes_back_to_it_and_can_be_opened_again(creator, invite, panel):
     page = creator(f"/invites/{invite.id}", script=NO_CLOSING)
-    open_in_this_window(page, page.get_by_role("link", name="Anteprima"))
+    open_preview(page)
     close_button(page).tap()
     page.wait_for_url(f"{panel.url}/invites/{invite.id}")
     # Forward again: the preview is as it was left, and still closes.
@@ -98,30 +95,26 @@ def test_opened_from_the_invites_page_it_closes_back_to_it_and_can_be_opened_aga
     assert page.problems == []
 
 
-def test_with_nowhere_to_go_back_to_and_a_tab_that_stays_the_invites_page_is_the_way_out(panel, phone, invite):
-    # The cookie of a session, without a page before the preview in this tab.
+def test_with_no_page_to_go_back_to_the_invites_page_is_the_way_out(panel, phone, invite):
+    # The cookie of a session, without a page before the preview in this tab:
+    # the link opened by hand in a tab of its own.
     page = phone("about:blank")
-    page.add_init_script(CLOSING_REFUSED)
+    page.add_init_script(NO_CLOSING)
     page.context.request.post(f"{panel.url}/login", form={"username": "alice", "password": "testpass123"})
     page.goto(f"{panel.url}/i/{invite.token}")
     close_button(page).tap()
     page.wait_for_url(f"{panel.url}/invites/{invite.id}")
+    # The tab stays, with the panel in it: nothing tried to close it.
+    assert page.problems == []
 
 
-def test_opened_from_the_panel_in_a_tab_of_its_own_the_preview_closes(creator, invite, panel):
-    page = creator(f"/invites/{invite.id}")
-    with page.context.expect_page() as opened:
-        page.get_by_role("link", name="Anteprima").tap()
-    preview = opened.value
-    expect(close_button(preview)).to_be_visible()
-    with preview.expect_event("close"):
-        try:
-            close_button(preview).tap()
-        except playwright.Error:
-            # The tab went away under the tap, before the tap could report: the point.
-            pass
-    # The panel's tab is still where it was.
-    assert page.url == f"{panel.url}/invites/{invite.id}"
+def test_a_draft_previewed_from_its_review_closes_back_to_it(creator, db, panel):
+    draft = make_invite(db, db.query(User).one())
+    page = creator(f"/invites/{draft.id}/review", script=NO_CLOSING)
+    open_preview(page)
+    close_button(page).tap()
+    page.wait_for_url(f"{panel.url}/invites/{draft.id}/review")
+    assert page.problems == []
 
 
 def test_the_label_fits_a_narrow_phone_and_leaves_the_page_to_the_taps(creator, invite):
